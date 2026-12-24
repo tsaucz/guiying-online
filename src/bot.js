@@ -17,11 +17,11 @@ export function decide(v) {
     case 'night': return d.ready.includes(me) ? null : { type: 'ready' };
     case 'team': {
       if (v.leader !== me) return null;
-      const free = ids.filter(i => i !== v.possessed), inn = free.includes(me), size = v.size - (inn || v.rules.mode === 'digital' ? 0 : 1);
+      const free = ids.filter(i => i !== v.possessed), inn = free.includes(me) && (v.mustLead || !v.subOn || R() < .8), size = v.size;
       const t = inn ? [me] : [], rest = dead ? free.filter(i => i !== me).sort((a, b) => pub[a] - pub[b]) : low(free.filter(i => i !== me));
       if (dead && v.need > 1) { const m = rest.find(mate); if (m) t.push(m); }
       for (const i of rest) if (t.length < size && !t.includes(i)) t.push(i);
-      return { type: 'team', team: t, sub: inn ? undefined : (dead ? t.find(mate) : 0) || low(t)[0] };
+      return { type: 'team', team: t, sub: inn || !v.subOn ? undefined : (dead ? t.find(mate) : 0) || low(t)[0] };
     }
     case 'vote': {
       if (d.voted.includes(me)) return null; if (v.leader === me) return { type: 'vote', yes: true };

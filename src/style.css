@@ -48,8 +48,17 @@ main{flex:1;padding:20px 16px 24px;display:flex;flex-direction:column;gap:18px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two .pol:nth-child(2){transform:rotate(1.4deg)}.pol.on{outline:5px solid var(--ac);outline-offset:2px}.pol:disabled{filter:grayscale(1) brightness(.45)}
 .back .im{background:radial-gradient(circle at 50% 46%,#0b0e0d 0 17%,#39423e 18% 20%,#151a18 21% 30%,#39423e 31% 32%,#1b211f 33%)}
 .back .im::after{content:"鬼影實錄";position:absolute;left:0;right:0;bottom:8%;text-align:center;font:900 15px var(--serif);color:#89938c;letter-spacing:.2em}
-.dev .im img.g{animation:dev 3.2s ease-out both}@keyframes dev{0%{opacity:0;filter:brightness(3) blur(9px)}35%{opacity:.25}100%{opacity:1;filter:none}}
-.dev{animation:out .7s ease-out both}@keyframes out{from{transform:translateY(-46px) rotate(-1.2deg);clip-path:inset(60% 0 0 0)}to{clip-path:inset(-20px)}}
+/* 相機：按快門，照片從出片口慢慢吐出來，再顯影 */
+.cam{width:min(100%,330px);margin:0 auto}.cam .body{position:relative;z-index:1;height:168px;border-radius:22px 22px 12px 12px;background:linear-gradient(180deg,#ede9dc 0 58%,#1a201e 58%);box-shadow:0 8px 20px #000}
+.cam .lens{position:absolute;left:50%;top:18px;width:108px;height:108px;margin-left:-54px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#7d9a93 0 6%,#0b0e0d 16% 34%,#28312e 36% 46%,#0f1312 48% 62%,#39423e 64%)}
+.cam .fl{position:absolute;left:22px;top:20px;width:62px;height:34px;border-radius:5px;background:linear-gradient(135deg,#fff,#b9c3bd);box-shadow:inset 0 0 0 3px #28312e}.cam .eye{position:absolute;right:24px;top:20px;width:34px;height:28px;border-radius:5px;background:#0f1312;box-shadow:inset 0 0 0 3px #39423e}
+.cam .sh{position:absolute;right:20px;top:56px;width:44px;height:44px;border-radius:50%;background:var(--red);box-shadow:inset 0 -5px 0 #a51f3a,0 0 0 4px #28312e}.cam button.sh{animation:beat 1.3s ease-in-out infinite}.cam button.sh:active{transform:translateY(3px)}@keyframes beat{50%{box-shadow:inset 0 -5px 0 #a51f3a,0 0 0 9px #f2b84b99}}
+.cam .cnt{position:absolute;left:0;right:0;bottom:17px;text-align:center;font-size:15px;font-weight:700;color:var(--ink)}.cam .slot{position:absolute;left:5%;right:5%;bottom:4px;height:8px;border-radius:4px;background:#000;box-shadow:inset 0 0 0 1px #4b5751}
+.cam.has{width:min(100%,290px)}.cam.has .body{height:124px}.cam.has .lens{width:74px;height:74px;margin-left:-37px;top:12px}.cam.has .fl,.cam.has .eye{top:12px}.cam.has .fl{height:26px}.cam.has .eye{height:18px}.cam.has .sh{top:36px;width:36px;height:36px;right:23px}
+.cam .tray{width:84%;margin:-8px auto 0;padding:0 0 12px;overflow:hidden}.cam .tray .pol{transform:none;box-shadow:none}.cam.has .fl{animation:flash .5s ease-out both}@keyframes flash{0%{box-shadow:0 0 0 400px #ffffffd9}100%{box-shadow:inset 0 0 0 3px #28312e}}
+.dev{animation:out 1.5s .15s cubic-bezier(.3,.1,.4,1) both}@keyframes out{from{transform:translateY(-100%)}to{transform:none}}
+.dev .im img:first-child{animation:dev 1.4s 1.5s ease-out both}.dev .im img.g{animation:dev 1.5s 2.1s ease-out both}@keyframes dev{0%{opacity:0;filter:brightness(2.4) blur(8px)}100%{opacity:1;filter:none}}
+.late{animation:late .3s 3.4s both}@keyframes late{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
 .minis{display:flex;flex-wrap:wrap;gap:10px}.minis .pol{width:82px;padding:5px 5px 0;transform:none}.minis .cap{min-height:26px;font-size:14px;justify-content:center;white-space:nowrap}.minis .back .im::after{display:none}
 .stage{width:min(100%,330px);margin:0 auto}
 .say{background:var(--paper);color:var(--pen);font:700 20px/1.6 var(--hand);padding:14px 18px}

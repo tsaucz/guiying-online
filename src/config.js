@@ -27,9 +27,10 @@ export const DEFAULT_RULES = {
   possess: true,          // 拍到鬼後有逃跑階段與中邪（只在拍立得玩法）
   min3: false,            // 拍立得玩法每次至少 3 人上車（原表是 2 人的場次改成 3 人）
   coin: true,             // 錢仙。7 人以上才有（5、6 人局一律沒有）
-  leaderMust: true,       // 暫定：隊長一定上車並算在名額內（中邪時除外）
+  keep: 'out',            // 拍立得玩法留一張在相機裡不洗（隊長選）：out 隊長不在車上時才留 / always 每次都留 / none 都不留。洗出的張數等於小隊人數
+  leaderMust: false,      // 拍立得玩法：隊長一定上車（中邪時除外）。預設關：隊長可以不上車，把自己的照片交給一名隊員代放（小隊人數不變，照片多一張）
   guard: 'amulet',        // 7 人以上才有作用：amulet 護身符 / star 第 4 次要兩張靈異才算拍到鬼 / none 都不要
-  retakeShowsKept: true,  // 暫定：重拍翻開的照片包含隊長擋下的那一張
+  retakeShowsKept: true,  // 暫定：重拍翻開的照片包含隊長擋下的那一張（keep 不是 none 才有作用）
 };
 export const AMULET_ROUNDS = [2, 3, 4]; // 護身符：第 3～5 回合，整局一次，剛好一張靈異照片時由當回合隊長決定
 export const STAR_ROUND = 3;      // 第 4 回合（從 0 算）

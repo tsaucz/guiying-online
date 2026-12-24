@@ -16,7 +16,7 @@ const t0=Date.now();let done=false,games=0;const acts=async(p,i)=>{ // 回傳是
   const f=q('.foot .btn')[0];if(f&&!['again','leave'].includes(f.dataset.a))return go(f);
   if(document.querySelector('.stage [data-a=id]')&&!document.querySelector('[data-a=ready]:not(:disabled)')&&document.querySelector('[data-a=ready]'))return go(q('.stage [data-a=id]')[0]);
   const r=a=>a[Math.floor(Math.random()*a.length)];
-  if(document.querySelector('.foot [data-a=team]')){const u=q('[data-a=sub]');return go(r(u.length?u:q('[data-a=pick]:not(.on)')))}
+  if(document.querySelector('.foot [data-a=team]')){const w=q('[data-a=go]:not(.on)');if(w.length&&Math.random()<.35)return go(w[0]);const u=q('[data-a=sub]');return go(r(u.length?u:q('[data-a=pick]:not(.on)')))}
   if(q('[data-a=vote]').length&&!document.querySelector('.vt.on'))return go(q('[data-a=vote]')[Math.random()<.75?0:1]);
   if(document.querySelector('.foot [data-a=shoot]')){for(const row of document.querySelectorAll('.two'))if(!row.querySelector('.on')){return go(r([...row.querySelectorAll('button:not(:disabled)')]))}}
   for(const a of ['bl','cp','dk','hk'])if(document.querySelector(`.foot .btn:disabled`)&&q(`[data-a=${a}]`).length)return go(r(q(`[data-a=${a}]`)));

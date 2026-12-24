@@ -84,8 +84,10 @@ function start(s) {
 }
 
 function newTeam(s) { go(s, 'team', {}); }
-const mustLead = s => s.rules.mode === 'polaroid' && s.rules.leaderMust && s.possessed !== s.leader;
-// 選人的名額。拍立得玩法隊長不上車時少選一人，代拍的人出兩張，照片張數不變（暫定）
+// 拍立得玩法：小隊人數永遠照人數表。隊長不在車上（自己不上或中邪），他的照片交給一名隊員代放，所以照片多一張
+const subOn = s => s.rules.mode === 'polaroid';
+const mustLead = s => subOn(s) && s.rules.leaderMust && s.possessed !== s.leader;
+const keepOn = (s, sub) => subOn(s) && (s.rules.keep === 'always' || (s.rules.keep === 'out' && !!sub));
 const teamSize = s => sizesFor(s, s.players.length)[s.round];
 
 function depart(s, team, sub) {
@@ -137,6 +139,7 @@ const HOST = {
     const r = a.rules ?? {};
     if (['polaroid', 'digital'].includes(r.mode)) s.rules.mode = r.mode;
     for (const k of ['possess', 'coin', 'leaderMust', 'retakeShowsKept', 'min3']) if (typeof r[k] === 'boolean') s.rules[k] = r[k];
+    if (['out', 'always', 'none'].includes(r.keep)) s.rules.keep = r.keep;
     if (['amulet', 'star', 'none'].includes(r.guard)) s.rules.guard = r.guard;
   },
   roles(s, a) {
@@ -168,8 +171,8 @@ const PLAY = {
     need(s.phase === 'team', '現在不能組隊'); need(me.id === s.leader, '只有隊長能組隊');
     const t = [...new Set(a.team ?? [])]; need(t.every(id => P(s, id)), '名單不對'); need(!t.includes(s.possessed), '中邪的人這次不能上車');
     if (mustLead(s)) need(t.includes(me.id), '隊長要一起上車');
-    const wantSub = s.rules.mode === 'polaroid' && !t.includes(me.id), size = teamSize(s) - (wantSub ? 1 : 0);
-    need(t.length === size, `要選 ${size} 個人`); if (wantSub) need(t.includes(a.sub), '你不上車，要指定一名隊員替你多出一張照片');
+    const wantSub = subOn(s) && !t.includes(me.id), size = teamSize(s);
+    need(t.length === size, `要選 ${size} 個人`); if (wantSub) need(t.includes(a.sub), '你不上車，要指定一名隊員替你放照片');
     const team = s.players.filter(p => t.includes(p.id)).map(p => p.id), sub = wantSub ? a.sub : null;
     if (s.reject >= MAX_REJECT) { s.lastVotes = null; say(s, 'forced', { p: me.id }); return depart(s, team, sub); }
     go(s, 'vote', { team, sub, votes: {} });
@@ -188,7 +191,7 @@ const PLAY = {
     need(g !== 'no' || !a.ghost.some(Boolean), '你只能交正常照片'); need(g !== 'must' || a.ghost.every(Boolean), '你只能交靈異照片');
     if (a.special) { const c = canSpecial(s, me); need(c, '現在不能用專屬卡'); s.d.special[me.id] = c; }
     mine.forEach((i, k) => { s.d.photos[i] = a.ghost[k]; }); s.d.done.push(me.id);
-    if (s.d.photos.every(x => x !== null)) { if (s.rules.mode === 'polaroid') go(s, 'block', s.d); else toDevelop(s, null); }
+    if (s.d.photos.every(x => x !== null)) { if (keepOn(s, s.sub)) go(s, 'block', s.d); else toDevelop(s, null); }
   },
   block(s, me, a) {
     need(s.phase === 'block', '現在不能擋照片'); need(me.id === s.leader, '只有隊長能指定'); need(Number.isInteger(a.i) && a.i >= 0 && a.i < s.d.slots.length, '請選一張');
@@ -196,10 +199,13 @@ const PLAY = {
   },
   develop(s, me) {
     need(s.phase === 'develop', '現在不能按快門'); need(me.id === s.leader, '只有隊長能按快門');
-    const c = s.shot.pile[s.d.shown.length]; need(c, '已經全部洗出來了'); s.d.shown.push(c);
-    if (c.special === 'switch') s.blackout = s.round + 1;
-    if (c.special === 'retake') s.d.stop = true;
-    if (s.d.stop || s.d.shown.length === s.d.total) s.d.full = true;
+    need(!s.d.full, '已經全部洗出來了');
+    do { // 拍立得按一下出一張；數位相機一次全部翻開
+      const c = s.shot.pile[s.d.shown.length]; s.d.shown.push(c);
+      if (c.special === 'switch') s.blackout = s.round + 1;
+      if (c.special === 'retake') s.d.stop = true;
+      if (s.d.stop || s.d.shown.length === s.d.total) s.d.full = true;
+    } while (s.rules.mode === 'digital' && !s.d.full);
   },
   next(s, me, a) { // 看完結果，往下走：隊長或房主按
     if (a.at && a.at !== s.phase) return; // 兩個人同時按，第二下不算
@@ -269,7 +275,7 @@ export function view(s, id) {
   if (!playing || !me) return v;
   Object.assign(v, {
     round: s.round, reject: s.reject, maxReject: MAX_REJECT, leader: s.leader, possessed: s.possessed, results: s.results, need: needOf(s), blackout: blocked(s), blackoutNext: s.blackout === s.round + 1,
-    size: teamSize(s), mustLead: mustLead(s), place: PLACES[s.round], team: s.team ?? [], coin: s.coin, amulet: amuletOn(s) ? { used: s.amuletUsed } : null, log: s.log,
+    size: teamSize(s), mustLead: mustLead(s), subOn: subOn(s), sub: s.phase === 'team' ? null : ['vote', 'voted'].includes(s.phase) ? s.d.sub : s.sub ?? null, keeping: s.phase !== 'team' && keepOn(s, ['vote', 'voted'].includes(s.phase) ? s.d.sub : s.sub), place: PLACES[s.round], team: s.team ?? [], coin: s.coin, amulet: amuletOn(s) ? { used: s.amuletUsed } : null, log: s.log,
     self: { role: me.role, camp: camp(me), notes: s.notes[id], card: ROLES[me.role].card && !s.used[ROLES[me.role].card] ? ROLES[me.role].card : null },
     history: s.history.map(h => ({ ...h, all: over ? h.all : undefined })),
   });
