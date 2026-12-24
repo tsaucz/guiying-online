@@ -23,6 +23,7 @@ for(let n=5;n<=10;n++)for(let k=0;k<+(process.argv[2]||150);k++){
    const m=decide(v);if(m){act(s,p.id,m);moved=true;break}}
   if(!moved)throw Error('dead '+s.phase+JSON.stringify(s.d));}
  am+=s.history.filter(h=>h.saved).length;for(const h of s.history)if(h.saved&&(n<7||h.round<2||h.ghosts!=1||h.result!='normal'))throw Error('amulet');if(s.history.filter(h=>h.saved).length>1)throw Error('amulet2');voids+=s.history.filter(h=>h.result=='void').length;games++;
+ for(const h of s.history)for(const c of h.all)if(c.ghost&&ROLES[s.players.find(p=>p.id===c.by).role].camp==='L')throw Error('live ghost');
  for(const h of s.history){const want=sizesFor(s,n)[h.round];const c=h.all.filter(x=>!x.special).length;if(c!=want+(h.sub?1:0)||h.team.length!=want||(h.sub&&h.team.includes(h.leader))||(s.rules.mode=='polaroid'&&!h.sub&&!h.team.includes(h.leader)))throw Error('count');if(!!h.keptBy!=(s.rules.mode=='polaroid'&&(s.rules.keep=='always'||(s.rules.keep=='out'&&!!h.sub))))throw Error('keep')}
  for(const h of s.history){if(!h.keptBy&&h.result!='void'&&h.cards.length!=h.all.length)throw Error('hidden photo')}
  if(!variant){stat[n]??={L:0,D:0,ghosts:0};stat[n][s.winner]++;if(s.how=='ghosts')stat[n].ghosts++}

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node sim.mjs 60 && node roomtest.mjs",
+    "test": "node sim.mjs 60 && node roomtest.mjs && node subtest.mjs",
     "start": "node build.mjs && node dist/online/server.mjs",
     "deploy": "wrangler deploy"
   },

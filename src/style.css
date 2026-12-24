@@ -46,6 +46,7 @@ main{flex:1;padding:20px 16px 24px;display:flex;flex-direction:column;gap:18px}
 .pol .im{position:relative;display:block;aspect-ratio:1;background:#0d1110;overflow:hidden}.pol img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .pol .cap{display:flex;justify-content:space-between;align-items:center;font:700 20px/1.2 var(--hand);min-height:46px;padding:4px 2px}.pol .cap small{font-size:15px;opacity:.75}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two .pol:nth-child(2){transform:rotate(1.4deg)}.pol.on{outline:5px solid var(--ac);outline-offset:2px}.pol:disabled{filter:grayscale(1) brightness(.45)}
+.decks{display:grid;grid-template-columns:1fr 1fr;gap:18px}.decks h3{margin-bottom:8px}.decks .two{grid-template-columns:1fr;gap:12px}.decks .pol{padding:7px 7px 0}.decks .im{aspect-ratio:4/3}.decks .cap{min-height:34px}
 .back .im{background:radial-gradient(circle at 50% 46%,#0b0e0d 0 17%,#39423e 18% 20%,#151a18 21% 30%,#39423e 31% 32%,#1b211f 33%)}
 .back .im::after{content:"鬼影實錄";position:absolute;left:0;right:0;bottom:8%;text-align:center;font:900 15px var(--serif);color:#89938c;letter-spacing:.2em}
 /* 相機：按快門，照片從出片口慢慢吐出來，再顯影 */
