@@ -20,7 +20,7 @@ const t0=Date.now();let done=false,games=0;const acts=async(p,i)=>{ // 回傳是
   if(q('[data-a=vote]').length&&!document.querySelector('.vt.on'))return go(q('[data-a=vote]')[Math.random()<.75?0:1]);
   if(document.querySelector('.foot [data-a=shoot]')){for(const row of document.querySelectorAll('.two'))if(!row.querySelector('.on')){return go(r([...row.querySelectorAll('button:not(:disabled)')]))}}
   for(const a of ['bl','cp','dk','hk'])if(document.querySelector(`.foot .btn:disabled`)&&q(`[data-a=${a}]`).length)return go(r(q(`[data-a=${a}]`)));
-  for(const a of ['push','told'])if(q(`[data-a=${a}]`).length)return go(r(q(`[data-a=${a}]`)));
+  for(const a of ['push','told','amulet'])if(q(`[data-a=${a}]`).length)return go(r(q(`[data-a=${a}]`)));
  })};
 while(Date.now()-t0<(+process.env.T||45000)){let any=false;for(let i=0;i<N;i++){const p=pages[i];const nm=await p.evaluate(()=>{const f=document.querySelector('.foot .btn')?.dataset.a,s=document.querySelector('.scare');if(s)return'scare';const h=document.querySelector('main h2,main .big')?.innerText||'';return (f||'wait')+'_'+h.replace(/[^\u4e00-\u9fff]/g,'').replace(/玩家|房主/g,'').slice(0,9)});await snap(p,nm);if(shot&&nm.startsWith('ready')&&i<2&&!seen.has('id'+i)){await p.evaluate(()=>document.querySelector('.menu [data-a=id]').click());await snap(p,'id'+i)}
  const sw=await p.evaluate(()=>{const s=document.querySelector('.opt[data-a=sp][aria-checked=false]');if(s&&!window.__sp){window.__sp=1;s.click();return 1}});const a=await acts(p,i);if(a){any=true}

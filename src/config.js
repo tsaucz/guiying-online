@@ -28,11 +28,12 @@ export const DEFAULT_RULES = {
   min3: false,            // 拍立得玩法每次至少 3 人上車（原表是 2 人的場次改成 3 人）
   coin: true,             // 錢仙。7 人以上才有（5、6 人局一律沒有）
   leaderMust: true,       // 暫定：隊長一定上車並算在名額內（中邪時除外）
-  starNeed: 2,            // 第 4 次（7 人以上）要幾張靈異照片才算拍到鬼；暫定維持 2
+  guard: 'amulet',        // 7 人以上才有作用：amulet 護身符 / star 第 4 次要兩張靈異才算拍到鬼 / none 都不要
   retakeShowsKept: true,  // 暫定：重拍翻開的照片包含隊長擋下的那一張
 };
+export const AMULET_ROUNDS = [2, 3, 4]; // 護身符：第 3～5 回合，整局一次，剛好一張靈異照片時由當回合隊長決定
 export const STAR_ROUND = 3;      // 第 4 回合（從 0 算）
-export const STAR_FROM = 7;       // 幾人以上才有標＊
+export const STAR_FROM = 7;       // 幾人以上才有護身符、錢仙、標＊
 export const MAX_REJECT = 4;      // 連續流標幾次後，下一隊直接出發
 export const WIN = 3;             // 三張正常／三次拍到鬼
 export const COIN_ROUNDS = [1, 2, 3]; // 第 2～4 回合結束

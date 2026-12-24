@@ -40,6 +40,7 @@ export function decide(v) {
       return { type: 'block', i: c.sort((a, b) => sus[d.slots[b]] - sus[d.slots[a]])[0] };
     }
     case 'develop': return v.leader === me ? { type: d.full ? 'next' : 'develop' } : null;
+    case 'amulet': return v.leader === me ? { type: 'amulet', use: !dead } : null;
     case 'coin': {
       const free = ids.filter(i => !v.coin.held.includes(i));
       if (d.step === 'pick' && v.coin.holder === me) return { type: 'coinPick', p: dead ? pick(free) : high(free)[0] };
