@@ -7,7 +7,7 @@ const snap=async(p,n)=>{if(shot&&!seen.has(n)){seen.add(n);await p.waitForTimeou
 await pages[0].goto(URL);await pages[0].fill('#name','房主');await snap(pages[0],'home');await pages[0].click('[data-a=create]');await pages[0].waitForSelector('.code b');
 const code=(await pages[0].textContent('.code b')).trim();
 await Promise.all(pages.slice(1).map(async(p,i)=>{await p.goto(URL+'/#'+code);await p.fill('#name','玩家'+(i+1));await p.click('[data-a=join]');await p.waitForSelector('.code')}));
-const h=pages[0];if(opts.includes('coin')){await h.click('details[data-k=rules] summary');await h.click('[data-k=coin]');await h.waitForTimeout(150)}
+const h=pages[0];if(opts.includes('digital')){await h.click('[data-m=digital]');await h.waitForTimeout(150)}if(opts.includes('coin')){await h.click('details[data-k=rules] summary');await h.click('[data-k=coin]');await h.waitForTimeout(150)}
 if(opts.includes('cards')){await h.click('details[data-k=roles] summary');for(const r of ['06','02','04','03']){await h.click(`[data-r="${r}"]`);await h.waitForTimeout(150)}await h.click('details[data-k=roles] summary');}
 await snap(h,'lobby');await h.waitForFunction(()=>!document.querySelector('[data-a=start]')?.disabled);await h.click('[data-a=start]');
 const t0=Date.now();let done=false,games=0;const acts=async(p,i)=>{ // 回傳是否做了事

@@ -106,6 +106,13 @@ function toDevelop(s, kept) {
   for (const id in d.special) { pile.push({ by: id, special: d.special[id] }); s.used[d.special[id]] = true; }
   s.shot = { pile: shuffle(pile), kept: kept == null ? null : { by: d.slots[kept], ghost: d.photos[kept] } };
   go(s, 'develop', { shown: [], total: pile.length, keptBy: kept == null ? null : d.slots[kept] });
+  if (s.rules.mode === 'digital') while (!s.d.full) popPhoto(s); // 數位相機：拍完直接公布全部照片
+}
+function popPhoto(s) { // 公開下一張。拍立得玩法由隊長按一下快門出一張
+  const c = s.shot.pile[s.d.shown.length]; s.d.shown.push(c);
+  if (c.special === 'switch') s.blackout = s.round + 1;
+  if (c.special === 'retake') s.d.stop = true;
+  if (s.d.stop || s.d.shown.length === s.d.total) s.d.full = true;
 }
 function finishShot(s, voided, saved = false) {
   const { shown, keptBy } = s.d, ghosts = shown.filter(c => c.ghost === true).length;
@@ -200,12 +207,7 @@ const PLAY = {
   develop(s, me) {
     need(s.phase === 'develop', '現在不能按快門'); need(me.id === s.leader, '只有隊長能按快門');
     need(!s.d.full, '已經全部洗出來了');
-    do { // 拍立得按一下出一張；數位相機一次全部翻開
-      const c = s.shot.pile[s.d.shown.length]; s.d.shown.push(c);
-      if (c.special === 'switch') s.blackout = s.round + 1;
-      if (c.special === 'retake') s.d.stop = true;
-      if (s.d.stop || s.d.shown.length === s.d.total) s.d.full = true;
-    } while (s.rules.mode === 'digital' && !s.d.full);
+    popPhoto(s);
   },
   next(s, me, a) { // 看完結果，往下走：隊長或房主按
     if (a.at && a.at !== s.phase) return; // 兩個人同時按，第二下不算
