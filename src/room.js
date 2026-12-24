@@ -1,11 +1,11 @@
 // 一個房間：身分驗證、電腦玩家排程、長輪詢。伺服器版與單機體驗版共用。
-import { createGame, addPlayer, act, view, RuleError } from './engine.js';
+import { createGame, addPlayer, act, view, upgrade, RuleError } from './engine.js';
 import { decide } from './bot.js';
 export { RuleError };
 const BOT_NAMES = ['阿宏', '小雯', '大寶', '阿芬', '志明', '小玉', '國棟', '美惠', '阿吉'];
 export class Room {
   constructor({ state, tokens, save = () => {}, delay = [700, 1900] } = {}) {
-    this.s = state ?? createGame(); this.tokens = tokens ?? {}; this.save = save; this.delay = delay; this.waiters = new Set(); this.timers = new Map(); this.touched = Date.now();
+    this.s = state ? upgrade(state) : createGame(); this.tokens = tokens ?? {}; this.save = save; this.delay = delay; this.waiters = new Set(); this.timers = new Map(); this.touched = Date.now();
     this.schedule();
   }
   dump() { return { state: this.s, tokens: this.tokens }; }

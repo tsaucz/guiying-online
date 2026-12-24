@@ -7,7 +7,7 @@ const snap=async(p,n)=>{if(shot&&!seen.has(n)){seen.add(n);await p.waitForTimeou
 await pages[0].goto(URL);await pages[0].fill('#name','房主');await snap(pages[0],'home');await pages[0].click('[data-a=create]');await pages[0].waitForSelector('.code b');
 const code=(await pages[0].textContent('.code b')).trim();
 await Promise.all(pages.slice(1).map(async(p,i)=>{await p.goto(URL+'/#'+code);await p.fill('#name','玩家'+(i+1));await p.click('[data-a=join]');await p.waitForSelector('.code')}));
-const h=pages[0];if(opts.includes('digital')){await h.click('[data-m=digital]');await h.waitForTimeout(150)}if(opts.includes('coin')){await h.click('details[data-k=rules] summary');await h.click('[data-k=coin]');await h.waitForTimeout(150)}
+const h=pages[0];if(opts.includes('digital')){await h.click('[data-m=digital]');await h.waitForTimeout(150)}if(opts.includes('short')){await h.click('details[data-k=rules] summary');await h.click('[data-k=possessLong]');await h.waitForTimeout(150)}
 if(opts.includes('cards')){await h.click('details[data-k=roles] summary');for(const r of ['06','02','04','03']){await h.click(`[data-r="${r}"]`);await h.waitForTimeout(150)}await h.click('details[data-k=roles] summary');}
 await snap(h,'lobby');await h.waitForFunction(()=>!document.querySelector('[data-a=start]')?.disabled);await h.click('[data-a=start]');
 const t0=Date.now();let done=false,games=0;const acts=async(p,i)=>{ // 回傳是否做了事
@@ -16,6 +16,7 @@ const t0=Date.now();let done=false,games=0;const acts=async(p,i)=>{ // 回傳是
   const f=q('.foot .btn')[0];if(f&&!['again','leave'].includes(f.dataset.a))return go(f);
   if(document.querySelector('.stage [data-a=id]')&&!document.querySelector('[data-a=ready]:not(:disabled)')&&document.querySelector('[data-a=ready]'))return go(q('.stage [data-a=id]')[0]);
   const r=a=>a[Math.floor(Math.random()*a.length)];
+  const cu=q('[data-a=cu]:not(.on)');if(cu.length&&Math.random()<.3)return go(cu[0]);if(q('[data-a=charmSkip]').length&&Math.random()<.1)return go(q('[data-a=charmSkip]')[0]);
   if(document.querySelector('.foot [data-a=team]')){const w=q('[data-a=go]:not(.on)');if(w.length&&Math.random()<.35)return go(w[0]);const u=q('[data-a=sub]');return go(r(u.length?u:q('[data-a=pick]:not(.on)')))}
   if(q('[data-a=vote]').length&&!document.querySelector('.vt.on'))return go(q('[data-a=vote]')[Math.random()<.75?0:1]);
   if(document.querySelector('.foot [data-a=shoot]')){for(const row of document.querySelectorAll('.two'))if(!row.querySelector('.on')){return go(r([...row.querySelectorAll('button:not(:disabled)')]))}}

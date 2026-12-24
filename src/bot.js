@@ -7,7 +7,7 @@ export function decide(v) {
   if (v.self) for (const x of v.self.notes) {
     if (x.text === '你的亡者同伴' || x.text === '你看到的亡者') x.ids.forEach(i => { known[i] = 1; });
     if (x.text === '首位隊長是亡者') known[x.ids[0]] = 1; if (x.text === '首位隊長是活人') known[x.ids[0]] = 0;
-    if (x.text.startsWith('你問錢仙')) known[x.ids[0]] = x.text.includes('「是」') ? .8 : .1;
+    if (x.text.startsWith('你用符咒查')) known[x.ids[0]] = x.text.includes('「是」') ? .8 : .1;
   }
   const sus = Object.fromEntries(ids.map(i => [i, .3 + R() * .08]));
   for (const h of v.history ?? []) { if (h.result === 'void') continue; const t = h.team.filter(i => i !== me); for (const i of t) sus[i] += h.ghosts ? h.ghosts / t.length * .7 : -.08; }
@@ -41,12 +41,14 @@ export function decide(v) {
     }
     case 'develop': return v.leader === me ? { type: d.full ? 'next' : 'develop' } : null;
     case 'amulet': return v.leader === me ? { type: 'amulet', use: !dead } : null;
-    case 'coin': {
-      const free = ids.filter(i => !v.coin.held.includes(i));
-      if (d.step === 'pick' && v.coin.holder === me) return { type: 'coinPick', p: dead ? pick(free) : high(free)[0] };
-      if (d.step === 'push' && d.target === me) return { type: 'coinPush', dead: d.liar ? false : d.truth };
-      if (d.step === 'say' && v.coin.holder === me) return { type: 'coinSay', dead: dead ? (mate(d.target) ? false : R() < .5) : d.answer };
-      return null;
+    case 'charm': {
+      if (d.step === 'push') return d.target === me ? { type: 'charmPush', dead: d.liar ? false : d.truth } : null;
+      if (v.charm.user !== me) return null;
+      if (d.step === 'say') return { type: 'charmSay', dead: dead ? (mate(d.target) ? false : R() < .5) : d.answer };
+      const p = v.possessed, small = !v.charm.holder;
+      if (d.save && (dead ? mate(p) : p === me || sus[p] < .45)) return { type: 'charm', use: 'save' };
+      if (!d.targets.length || (small && v.round < 2 && R() < .7)) return { type: 'charm', use: 'skip' };
+      return { type: 'charm', use: 'check', p: dead ? pick(d.targets) : high(d.targets)[0] };
     }
     case 'escape': {
       if (d.done.includes(me)) return null; if (!d.awake) return { type: 'dark', p: high(v.team.filter(i => i !== me).length ? v.team.filter(i => i !== me) : v.team)[0] };

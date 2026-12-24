@@ -25,8 +25,9 @@ export const DEFAULT_ROLES = {
 export const DEFAULT_RULES = {
   mode: 'polaroid',       // polaroid 拍立得玩法 / digital 數位相機玩法
   possess: true,          // 拍到鬼後有逃跑階段與中邪（只在拍立得玩法）
+  possessLong: true,      // true 中邪到用符咒解除為止，同時最多一人 / false 只停下一次
   min3: false,            // 拍立得玩法每次至少 3 人上車（原表是 2 人的場次改成 3 人）
-  coin: true,             // 錢仙。7 人以上才有（5、6 人局一律沒有）
+  charm: true,            // 符咒：查一個人是不是亡者，或救一個中邪的人（數位相機玩法只能查）
   keep: 'out',            // 拍立得玩法留一張在相機裡不洗（隊長選）：out 隊長不在車上時才留 / always 每次都留 / none 都不留。洗出的張數等於小隊人數
   leaderMust: false,      // 拍立得玩法：隊長一定上車（中邪時除外）。預設關：隊長可以不上車，把自己的照片交給一名隊員代放（小隊人數不變，照片多一張）
   guard: 'amulet',        // 7 人以上才有作用：amulet 護身符 / star 第 4 次要兩張靈異才算拍到鬼 / none 都不要
@@ -34,10 +35,11 @@ export const DEFAULT_RULES = {
 };
 export const AMULET_ROUNDS = [2, 3, 4]; // 護身符：第 3～5 回合，整局一次，剛好一張靈異照片時由當回合隊長決定
 export const STAR_ROUND = 3;      // 第 4 回合（從 0 算）
-export const STAR_FROM = 7;       // 幾人以上才有護身符、錢仙、標＊
+export const STAR_FROM = 7;       // 幾人以上才有護身符、標＊，符咒改成三張並由持有者傳下去
 export const MAX_REJECT = 4;      // 連續流標幾次後，下一隊直接出發
 export const WIN = 3;             // 三張正常／三次拍到鬼
-export const COIN_ROUNDS = [1, 2, 3]; // 第 2～4 回合結束
+export const CHARM_ROUNDS = [1, 2, 3]; // 7 人以上：第 2～4 回合結束各一次機會。5、6 人局每回合結束都能決定
+export const CHARMS = { big: 3, small: 1 }; // 符咒張數：7 人以上／5、6 人
 export const PLACES = [
   ['lobby', '大廳', '23:40', '歡迎光臨'], ['stairs', '樓梯間', '00:52', '他爬下來了'],
   ['banquet', '宴會廳', '01:33', '每桌都坐滿了'], ['corr', '長廊', '02:14', '那是誰'],
