@@ -1,0 +1,11 @@
+import { startUI } from './ui.js';
+import qrcode from './qr.js';
+async function call(path, body, ms = 32000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: c.signal }); const j = await r.json(); if (!r.ok) throw new Error(j.error || '伺服器出錯，再試一次'); return j; }
+  catch (e) { throw e.name === 'AbortError' || e instanceof TypeError ? new Error('連不上，再試一次') : e; } finally { clearTimeout(t); }
+}
+startUI({
+  create: name => call('/api/create', { name }), join: async (code, name) => ({ ...await call(`/api/${code}/join`, { name }), code }), act: (code, token, action) => call(`/api/${code}/act`, { token, action }, 12000), poll: (code, token, seq) => call(`/api/${code}/poll`, { token, seq }),
+  qr: t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); },
+}, n => `/img/${n}.jpg`);

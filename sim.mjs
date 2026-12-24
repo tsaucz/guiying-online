@@ -1,0 +1,28 @@
+// 引擎測試：各人數、各種開關跑完整局，同時檢查 view 不外洩
+import {createGame,addPlayer,act,view,sizesFor} from './src/engine.js';import {decide} from './src/bot.js';import {ROLES,DEFAULT_ROLES} from './src/config.js';
+const L=['07','01','02','03','04','05','06','08'],D=['19','13','20','21','22','23','25','26'];
+let games=0,stat={},ph={},leaks=0,voids=0;
+const sh=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+import {TABLE} from './src/config.js';
+for(let n=5;n<=10;n++)for(let k=0;k<+(process.argv[2]||150);k++){
+ const s=createGame();for(let i=0;i<n;i++)addPlayer(s,'id'+i+'x','P'+i);
+ const host='id0x';const variant=k%5;
+ if(k%10==4)act(s,host,{type:'rules',rules:{min3:true}});if(variant==1)act(s,host,{type:'rules',rules:{mode:'digital',coin:true}});
+ if(variant==2)act(s,host,{type:'rules',rules:{coin:false}});
+ if(variant==3)act(s,host,{type:'rules',rules:{leaderMust:false,coin:true,starNeed:1}});
+ if(variant){const l=['07',...sh(L.slice(1))].slice(0,TABLE[n].live),d=['19',...sh(D.slice(1))].slice(0,TABLE[n].dead);act(s,host,{type:'roles',n,list:[...l,...d]});}
+ act(s,host,{type:'start'});let g=0;
+ while(s.phase!='end'){if(++g>2000)throw Error('stuck '+s.phase);ph[s.phase]=(ph[s.phase]||0)+1;let moved=false;
+  for(const p of sh(s.players)){const v=view(s,p.id);
+   // 外洩檢查：別人的角色、未公開照片
+   const j=JSON.stringify({...v,self:0,roles:0});
+   if(/"role":/.test(j)||/"ghost":/.test(j)||/"by":/.test(j)||/photos/.test(j)||/"picks"/.test(j))leaks++;
+   if(s.phase=='vote'&&JSON.stringify(v).includes('"votes":'+JSON.stringify(s.d.votes))&&Object.keys(s.d.votes).length)leaks++;
+   if(s.phase=='escape'&&!v.d.awake&&v.d.mates)leaks++;
+   const m=decide(v);if(m){act(s,p.id,m);moved=true;break}}
+  if(!moved)throw Error('dead '+s.phase+JSON.stringify(s.d));}
+ voids+=s.history.filter(h=>h.result=='void').length;games++;
+ for(const h of s.history){const want=sizesFor(s,n)[h.round];const c=h.all.filter(x=>!x.special).length;if(c!=want)throw Error('count')}
+ if(!variant){stat[n]??={L:0,D:0,ghosts:0};stat[n][s.winner]++;if(s.how=='ghosts')stat[n].ghosts++}
+}
+console.log({games,leaks,voids,ph,stat});

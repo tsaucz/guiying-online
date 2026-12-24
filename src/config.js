@@ -1,0 +1,72 @@
+// 《鬼影實錄》線上試玩版：所有可調整的規則都在這個檔案。改完重新產生（node build.mjs）即可。
+// 標「暫定」的是還沒定案、線上版先選一種跑的寫法。
+
+// 人數 → 活人數、亡者數、五回合小隊人數（兩種玩法共用）
+export const TABLE = {
+  5: { live: 3, dead: 2, team: [2, 3, 2, 3, 3] },
+  6: { live: 4, dead: 2, team: [2, 3, 4, 3, 4] },
+  7: { live: 4, dead: 3, team: [2, 3, 3, 4, 4] },
+  8: { live: 5, dead: 3, team: [3, 4, 4, 5, 5] },
+  9: { live: 6, dead: 3, team: [3, 4, 4, 5, 5] },
+  10: { live: 6, dead: 4, team: [3, 4, 4, 5, 5] },
+};
+
+// 每種人數的預設角色（暫定：規則書還沒有對照表，這裡以平衡值加總為 0 來排）
+export const DEFAULT_ROLES = {
+  5: ['07', '01', '06', '19', '13'],
+  6: ['07', '01', '06', '08', '19', '13'],
+  7: ['07', '01', '02', '06', '19', '13', '20'],
+  8: ['07', '01', '02', '06', '08', '19', '13', '20'],
+  9: ['07', '01', '02', '06', '08', '09', '19', '13', '20'],
+  10: ['07', '01', '02', '05', '06', '08', '19', '13', '20', '21'],
+};
+
+// 開房時的預設規則，房主可以在大廳改
+export const DEFAULT_RULES = {
+  mode: 'polaroid',       // polaroid 拍立得玩法 / digital 數位相機玩法
+  possess: true,          // 拍到鬼後有逃跑階段與中邪（只在拍立得玩法）
+  min3: false,            // 拍立得玩法每次至少 3 人上車（原表是 2 人的場次改成 3 人）
+  coin: true,             // 錢仙。7 人以上才有（5、6 人局一律沒有）
+  leaderMust: true,       // 暫定：隊長一定上車並算在名額內（中邪時除外）
+  starNeed: 2,            // 第 4 次（7 人以上）要幾張靈異照片才算拍到鬼；暫定維持 2
+  retakeShowsKept: true,  // 暫定：重拍翻開的照片包含隊長擋下的那一張
+};
+export const STAR_ROUND = 3;      // 第 4 回合（從 0 算）
+export const STAR_FROM = 7;       // 幾人以上才有標＊
+export const MAX_REJECT = 4;      // 連續流標幾次後，下一隊直接出發
+export const WIN = 3;             // 三張正常／三次拍到鬼
+export const COIN_ROUNDS = [1, 2, 3]; // 第 2～4 回合結束
+export const PLACES = [
+  ['lobby', '大廳', '23:40', '歡迎光臨'], ['stairs', '樓梯間', '00:52', '他爬下來了'],
+  ['banquet', '宴會廳', '01:33', '每桌都坐滿了'], ['corr', '長廊', '02:14', '那是誰'],
+  ['room', '頂樓客房', '03:26', '天花板上有人'],
+];
+
+// 角色。camp: L 活人 / D 亡者；ghost: can 可選、must 只能靈異、no 不能、early 前三回合才能
+export const ROLES = {
+  '07': { name: '驅魔少女', camp: 'L', bal: 1, need: true, text: '開局知道所有亡者，但看不到無影鬼。終局被厲鬼認出就輸。' },
+  '01': { name: '乩童學徒', camp: 'L', bal: 1, text: '開局知道驅魔少女與假靈媒是哪兩人，但分不出真假。' },
+  '02': { name: '導播', camp: 'L', bal: 1, text: '開局知道首位隊長的陣營。' },
+  '03': { name: '酒店管理員', camp: 'L', bal: 1, card: 'switch', text: '專屬卡「拉下電閘」：下一回合所有專屬卡、查驗與揭示身分都不能使用。' },
+  '04': { name: '剪接師', camp: 'L', bal: 0, card: 'retake', text: '專屬卡「重拍」：洗出來時，這次拍照整個作廢，換下一位隊長重拍同一場。限用一次。' },
+  '05': { name: '膽小的收音師', camp: 'L', bal: -1, text: '被查驗時一律顯示為亡者。' },
+  '06': { name: '場務 郝累', camp: 'L', bal: 0, text: '工作人員。沒有特殊能力。' },
+  '08': { name: '燈光 梅電', camp: 'L', bal: 0, text: '工作人員。沒有特殊能力。' },
+  '09': { name: '司機 游有錢', camp: 'L', bal: 0, text: '工作人員。沒有特殊能力。' },
+  '10': { name: '道具 賈崁德', camp: 'L', bal: 0, text: '工作人員。沒有特殊能力。' },
+  '11': { name: '便當 范統', camp: 'L', bal: 0, text: '工作人員。沒有特殊能力。' },
+  '12': { name: '實習生 吳所謂', camp: 'L', bal: 0, text: '工作人員。沒有特殊能力。' },
+  '19': { name: '厲鬼老闆娘', camp: 'D', bal: -1, need: true, ghost: 'can', text: '與亡者相認。終局負責指認驅魔少女。' },
+  '13': { name: '假靈媒', camp: 'D', bal: -1, ghost: 'can', text: '與亡者相認。會混淆乩童學徒，讓他分不出誰是真的驅魔少女。' },
+  '20': { name: '無影鬼', camp: 'D', bal: -1, ghost: 'can', text: '與亡者相認。驅魔少女看不到他。' },
+  '21': { name: '遊魂', camp: 'D', bal: 1, ghost: 'can', lone: true, text: '不與亡者相認，但驅魔少女看得到他。逃跑階段不睜眼。' },
+  '22': { name: '搗蛋鬼', camp: 'D', bal: 0, ghost: 'no', text: '與亡者相認。不能出靈異照片。（新能力待定）' },
+  '23': { name: '變臉鬼', camp: 'D', bal: -1, ghost: 'can', liar: true, text: '與亡者相認。被查驗時可以說謊。' },
+  '25': { name: '怨靈', camp: 'D', bal: 1, ghost: 'must', text: '與亡者相認。每次出任務只能出靈異照片。' },
+  '26': { name: '怕天亮的鬼', camp: 'D', bal: 1, ghost: 'early', text: '與亡者相認。只有前三回合能出靈異照片。' },
+};
+export const CARDS = {
+  switch: { name: '拉下電閘', text: '下一回合所有專屬卡、查驗與揭示身分都不能使用。' },
+  retake: { name: '重拍', text: '這次拍照作廢。換下一位隊長，重拍同一場。' },
+};
+export const POWER_NAME = { L: '活人', D: '亡者' };

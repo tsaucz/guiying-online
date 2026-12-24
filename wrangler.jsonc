@@ -1,0 +1,31 @@
+{
+  "name": "guiying-online",
+  "main": "dist/online/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "build": {
+    "command": "node build.mjs"
+  },
+  "assets": {
+    "directory": "dist/online/public"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "GameRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "GameRoom"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

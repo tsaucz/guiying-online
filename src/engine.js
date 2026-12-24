@@ -1,0 +1,283 @@
+// 遊戲規則引擎。純函式庫：不碰網路、不碰畫面。
+// 秘密只存在 state；玩家只會拿到 view(state, id) 算出來的那一份。
+import { TABLE, DEFAULT_ROLES, DEFAULT_RULES, STAR_ROUND, STAR_FROM, MAX_REJECT, WIN, COIN_ROUNDS, PLACES, ROLES } from './config.js';
+
+export class RuleError extends Error {}
+const need = (ok, msg) => { if (!ok) throw new RuleError(msg); };
+const rnd = n => { // 不偏的安全亂數
+  const lim = Math.floor(2 ** 32 / n) * n, a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= lim);
+  return a[0] % n;
+};
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, 8);
+
+export function createGame() {
+  return { phase: 'lobby', seq: 0, players: [], host: null, rules: { ...DEFAULT_RULES }, roles: {}, sizes: {}, log: [], game: 0, feedback: [], times: [] };
+}
+const P = (s, id) => s.players.find(p => p.id === id);
+const camp = p => ROLES[p.role].camp;
+const isDead = p => camp(p) === 'D';
+const awake = s => s.players.filter(p => isDead(p) && !ROLES[p.role].lone);
+const nextOf = (s, id) => s.players[(s.players.findIndex(p => p.id === id) + 1) % s.players.length].id;
+const say = (s, kind, data = {}) => s.log.push({ r: s.round ?? 0, kind, ...data });
+const go = (s, phase, d = {}) => { s.times.push({ phase: s.phase, round: s.round ?? 0, t: Date.now() }); s.phase = phase; s.d = d; };
+export const rolesFor = (s, n) => s.roles[n] ?? DEFAULT_ROLES[n];
+const atLeast3 = s => s.rules.mode === 'polaroid' && s.rules.min3;
+const sizeKey = (s, n) => `${n}${s.rules.mode}${atLeast3(s) ? 3 : ''}`;
+export const sizesFor = (s, n) => s.sizes[sizeKey(s, n)] ?? TABLE[n]?.team.map(x => atLeast3(s) ? Math.max(3, x) : x);
+const possessOn = s => s.rules.mode === 'polaroid' && s.rules.possess;
+const coinOn = s => s.rules.coin && s.players.length >= STAR_FROM;
+const blocked = s => s.blackout === s.round;
+const needOf = s => s.round === STAR_ROUND && s.players.length >= STAR_FROM ? s.rules.starNeed : 1;
+
+export function rolesProblem(list, n) {
+  const c = TABLE[n]; if (!c) return '需要 5 到 10 人才能開始';
+  const l = list.filter(r => ROLES[r].camp === 'L').length, d = list.length - l;
+  if (l !== c.live) return `活人要選 ${c.live} 個，現在 ${l} 個`;
+  if (d !== c.dead) return `亡者要選 ${c.dead} 個，現在 ${d} 個`;
+  for (const r in ROLES) if (ROLES[r].need && !list.includes(r)) return `一定要有${ROLES[r].name}`;
+  return '';
+}
+
+export function addPlayer(s, id, name, bot = false) {
+  name = cleanName(name); need(name, '請輸入名字');
+  const open = s.players.find(p => p.open && p.name === name);
+  if (open) { // 認領房主放開的座位（換手機時用）
+    const old = open.id; open.open = false; open.bot = false;
+    renameId(s, old, id); say(s, 'claimed', { p: id });
+    return;
+  }
+  need(s.phase === 'lobby', '這一局已經開始了。如果你換了手機，請房主放開你的座位，再用一樣的名字加入');
+  need(s.players.length < 10, '房間滿了，最多 10 人');
+  need(!s.players.some(p => p.name === name), '這個名字有人用了，換一個');
+  s.players.push({ id, name, bot });
+  if (!s.host && !bot) s.host = id;
+}
+function renameId(s, from, to) {
+  // id 是亂數長字串，整份狀態一起換掉
+  const j = JSON.parse(JSON.stringify(s).split(JSON.stringify(from)).join(JSON.stringify(to)));
+  Object.keys(s).forEach(k => delete s[k]); Object.assign(s, j);
+}
+
+function start(s) {
+  const n = s.players.length, list = rolesFor(s, n), bad = rolesProblem(list, n); need(!bad, bad);
+  s.players = s.players.map(p => ({ id: p.id, name: p.name, bot: p.bot, open: p.open }));
+  const deal = shuffle(list); s.players.forEach((p, i) => { p.role = deal[i]; });
+  Object.assign(s, { game: s.game + 1, round: 0, reject: 0, results: [], log: [], times: [], history: [], used: {}, blackout: null, possessed: null, winner: null, feedback: [], suspects: [], leader: s.players[rnd(n)].id });
+  s.firstLeader = s.leader;
+  const i = s.players.findIndex(p => p.id === s.leader);
+  s.coin = coinOn(s) ? { holder: s.players[(i + n - 1) % n].id, held: [s.players[(i + n - 1) % n].id] } : null;
+  s.notes = {}; // 開局知道的事
+  for (const p of s.players) {
+    const R = ROLES[p.role], out = [];
+    if (isDead(p) && !R.lone) out.push({ text: '你的亡者同伴', ids: awake(s).filter(q => q !== p).map(q => q.id) });
+    if (isDead(p) && R.lone) out.push({ text: '你不知道其他亡者是誰，他們也不知道你。', ids: [] });
+    if (p.role === '07') out.push({ text: '你看到的亡者', ids: s.players.filter(q => isDead(q) && q.role !== '20').map(q => q.id), hidden: list.includes('20') });
+    if (p.role === '01') { const ids = shuffle(s.players.filter(q => q.role === '07' || q.role === '13').map(q => q.id)); out.push({ text: ids.length > 1 ? '其中一位是真的驅魔少女' : '驅魔少女是', ids }); }
+    if (p.role === '02') out.push({ text: `首位隊長是${isDead(P(s, s.leader)) ? '亡者' : '活人'}`, ids: [s.leader] });
+    s.notes[p.id] = out;
+  }
+  go(s, 'night', { ready: [] });
+}
+
+function newTeam(s) { go(s, 'team', {}); }
+const mustLead = s => s.rules.mode === 'polaroid' && s.rules.leaderMust && s.possessed !== s.leader;
+// 選人的名額。拍立得玩法隊長不上車時少選一人，代拍的人出兩張，照片張數不變（暫定）
+const teamSize = s => sizesFor(s, s.players.length)[s.round];
+
+function depart(s, team, sub) {
+  const slots = [...team, ...(sub ? [sub] : [])];
+  s.team = team; s.sub = sub; go(s, 'shoot', { slots, photos: slots.map(() => null), special: {}, done: [] });
+}
+function ghostRule(s, p) {
+  const g = ROLES[p.role].ghost ?? 'no';
+  if (g === 'early') return s.round <= 2 ? 'can' : 'no';
+  return g;
+}
+function canSpecial(s, p) { const c = ROLES[p.role].card; return c && !s.used[c] && !blocked(s) ? c : null; }
+
+function toDevelop(s, kept) {
+  const d = s.d, pile = d.slots.map((id, i) => ({ by: id, i, ghost: d.photos[i] })).filter(x => x.i !== kept);
+  for (const id in d.special) { pile.push({ by: id, special: d.special[id] }); s.used[d.special[id]] = true; }
+  s.shot = { pile: shuffle(pile), kept: kept == null ? null : { by: d.slots[kept], ghost: d.photos[kept] } };
+  go(s, 'develop', { shown: [], total: pile.length, keptBy: kept == null ? null : d.slots[kept] });
+}
+function finishShot(s, voided) {
+  const { shown, keptBy } = s.d, ghosts = shown.filter(c => c.ghost === true).length;
+  const all = [...s.shot.pile, ...(s.shot.kept ? [{ ...s.shot.kept, kept: true }] : [])];
+  const h = { round: s.round, leader: s.leader, team: s.team, sub: s.sub, keptBy, cards: shown.map(c => c.special ?? (c.ghost ? 'g' : 'n')), all, need: needOf(s), votes: s.lastVotes };
+  if (voided) {
+    h.result = 'void';
+    h.exposed = shuffle([...s.shot.pile.slice(shown.length), ...(s.rules.retakeShowsKept && s.shot.kept ? [s.shot.kept] : [])]).map(c => c.special ?? (c.ghost ? 'g' : 'n'));
+  } else { h.result = ghosts >= needOf(s) ? 'ghost' : 'normal'; s.results.push(h.result); }
+  h.ghosts = ghosts; s.history.push(h); say(s, 'shot', { result: h.result, ghosts });
+  go(s, 'result', {});
+}
+function afterResult(s) {
+  const h = s.history.at(-1);
+  if (h.result === 'void') { s.leader = nextOf(s, s.leader); s.reject = 0; return newTeam(s); }
+  if (s.results.filter(x => x === 'ghost').length >= WIN) return end(s, 'D', 'ghosts');
+  if (s.results.filter(x => x === 'normal').length >= WIN) return go(s, 'hunt', {});
+  if (s.coin && COIN_ROUNDS.includes(s.round) && s.players.some(p => !s.coin.held.includes(p.id))) return go(s, 'coin', { step: 'pick', blocked: blocked(s) });
+  escape(s);
+}
+function escape(s) {
+  if (s.history.at(-1).result === 'ghost' && possessOn(s)) return go(s, 'escape', { picks: {} });
+  s.possessed = null; nextRound(s);
+}
+function nextRound(s) { s.round++; s.reject = 0; s.leader = nextOf(s, s.leader); newTeam(s); }
+function end(s, winner, how) { s.winner = winner; s.how = how; go(s, 'end', {}); s.endedAt = Date.now(); }
+
+const HOST = {
+  rules(s, a) {
+    need(s.phase === 'lobby', '遊戲進行中不能改規則');
+    const r = a.rules ?? {};
+    if (['polaroid', 'digital'].includes(r.mode)) s.rules.mode = r.mode;
+    for (const k of ['possess', 'coin', 'leaderMust', 'retakeShowsKept', 'min3']) if (typeof r[k] === 'boolean') s.rules[k] = r[k];
+    if ([1, 2].includes(r.starNeed)) s.rules.starNeed = r.starNeed;
+  },
+  roles(s, a) {
+    need(s.phase === 'lobby', '遊戲進行中不能換角色'); need(TABLE[a.n], '人數不對');
+    if (a.reset) { delete s.roles[a.n]; return; }
+    need(Array.isArray(a.list) && a.list.every(r => Object.hasOwn(ROLES, r)) && a.list.length < 20, '角色不對');
+    s.roles[a.n] = [...new Set(a.list)];
+  },
+  size(s, a) {
+    need(s.phase === 'lobby', '遊戲進行中不能改人數'); need(TABLE[a.n] && Number.isInteger(a.i) && a.i >= 0 && a.i < 5, '回合不對');
+    const min = atLeast3(s) ? 3 : 2, v = [...sizesFor(s, a.n)];
+    need(Number.isInteger(a.v) && a.v >= min && a.v <= Math.min(6, a.n - 1), `小隊人數要在 ${min} 到 ${Math.min(6, a.n - 1)} 之間`); v[a.i] = a.v; s.sizes[sizeKey(s, a.n)] = v;
+  },
+  kick(s, a) {
+    need(s.phase === 'lobby', '遊戲進行中不能移除玩家'); need(a.p !== s.host, '不能移除自己');
+    s.players = s.players.filter(p => p.id !== a.p);
+  },
+  start(s) { need(s.phase === 'lobby', '已經開始了'); start(s); },
+  bot(s, a) { const p = P(s, a.p); need(p && p.id !== s.host, '不能換成電腦'); need(s.phase !== 'lobby' && s.phase !== 'end', '現在不需要'); p.bot = true; p.open = true; say(s, 'bot', { p: p.id }); },
+  again(s) { need(s.phase === 'end', '這一局還沒結束'); s.players = s.players.map(p => ({ id: p.id, name: p.name, bot: p.bot })); go(s, 'lobby', {}); },
+  abort(s) { need(s.phase !== 'lobby', '還沒開始'); s.players = s.players.map(p => ({ id: p.id, name: p.name, bot: p.bot })); s.aborted = true; go(s, 'lobby', {}); },
+};
+const PLAY = {
+  ready(s, me) {
+    need(s.phase === 'night', '已經開始了'); if (!s.d.ready.includes(me.id)) s.d.ready.push(me.id);
+    if (s.d.ready.length === s.players.length) newTeam(s);
+  },
+  team(s, me, a) {
+    need(s.phase === 'team', '現在不能組隊'); need(me.id === s.leader, '只有隊長能組隊');
+    const t = [...new Set(a.team ?? [])]; need(t.every(id => P(s, id)), '名單不對'); need(!t.includes(s.possessed), '中邪的人這次不能上車');
+    if (mustLead(s)) need(t.includes(me.id), '隊長要一起上車');
+    const wantSub = s.rules.mode === 'polaroid' && !t.includes(me.id), size = teamSize(s) - (wantSub ? 1 : 0);
+    need(t.length === size, `要選 ${size} 個人`); if (wantSub) need(t.includes(a.sub), '你不上車，要指定一名隊員替你多出一張照片');
+    const team = s.players.filter(p => t.includes(p.id)).map(p => p.id), sub = wantSub ? a.sub : null;
+    if (s.reject >= MAX_REJECT) { s.lastVotes = null; say(s, 'forced', { p: me.id }); return depart(s, team, sub); }
+    go(s, 'vote', { team, sub, votes: {} });
+  },
+  vote(s, me, a) {
+    need(s.phase === 'vote', '現在不能投票'); need(typeof a.yes === 'boolean', '請選出發或反對'); s.d.votes[me.id] = a.yes;
+    if (Object.keys(s.d.votes).length < s.players.length) return;
+    const yes = Object.values(s.d.votes).filter(Boolean).length, pass = yes * 2 > s.players.length;
+    say(s, 'vote', { leader: s.leader, team: s.d.team, votes: s.d.votes, pass }); s.lastVotes = s.d.votes;
+    go(s, 'voted', { ...s.d, pass, yes });
+  },
+  shoot(s, me, a) {
+    need(s.phase === 'shoot', '現在不能交照片'); need(s.d.slots.includes(me.id), '你這次沒有上車'); need(!s.d.done.includes(me.id), '你已經交了');
+    const mine = s.d.slots.flatMap((id, i) => id === me.id ? [i] : []), g = ghostRule(s, me);
+    need(Array.isArray(a.ghost) && a.ghost.length === mine.length && a.ghost.every(x => typeof x === 'boolean'), '請選好照片');
+    need(g !== 'no' || !a.ghost.some(Boolean), '你只能交正常照片'); need(g !== 'must' || a.ghost.every(Boolean), '你只能交靈異照片');
+    if (a.special) { const c = canSpecial(s, me); need(c, '現在不能用專屬卡'); s.d.special[me.id] = c; }
+    mine.forEach((i, k) => { s.d.photos[i] = a.ghost[k]; }); s.d.done.push(me.id);
+    if (s.d.photos.every(x => x !== null)) { if (s.rules.mode === 'polaroid') go(s, 'block', s.d); else toDevelop(s, null); }
+  },
+  block(s, me, a) {
+    need(s.phase === 'block', '現在不能擋照片'); need(me.id === s.leader, '只有隊長能指定'); need(Number.isInteger(a.i) && a.i >= 0 && a.i < s.d.slots.length, '請選一張');
+    say(s, 'block', { p: s.d.slots[a.i] }); toDevelop(s, a.i);
+  },
+  develop(s, me) {
+    need(s.phase === 'develop', '現在不能按快門'); need(me.id === s.leader, '只有隊長能按快門');
+    const c = s.shot.pile[s.d.shown.length]; need(c, '已經全部洗出來了'); s.d.shown.push(c);
+    if (c.special === 'switch') s.blackout = s.round + 1;
+    if (c.special === 'retake') s.d.stop = true;
+    if (s.d.stop || s.d.shown.length === s.d.total) s.d.full = true;
+  },
+  next(s, me, a) { // 看完結果，往下走：隊長或房主按
+    if (a.at && a.at !== s.phase) return; // 兩個人同時按，第二下不算
+    need(me.id === s.leader || me.id === s.host, '等隊長或房主按下一步');
+    if (s.phase === 'voted') {
+      const { team, sub, pass } = s.d; if (pass) return depart(s, team, sub);
+      s.reject++; s.leader = nextOf(s, s.leader); return newTeam(s);
+    }
+    if (s.phase === 'develop' && s.d.full) return finishShot(s, s.d.stop);
+    if (s.phase === 'result') return afterResult(s);
+    if (s.phase === 'escaped') return nextRound(s);
+    need(false, '現在還不能往下');
+  },
+  coinPick(s, me, a) {
+    need(s.phase === 'coin' && s.d.step === 'pick', '現在不能問錢仙'); need(me.id === s.coin.holder, '錢仙不在你手上'); need(P(s, a.p) && !s.coin.held.includes(a.p), '這個人拿過錢仙了');
+    s.d.target = a.p; if (s.d.blocked) { say(s, 'coin', { from: me.id, to: a.p, blocked: true }); return coinPass(s); } s.d.step = 'push';
+  },
+  coinPush(s, me, a) {
+    need(s.phase === 'coin' && s.d.step === 'push' && me.id === s.d.target, '現在不能推銅錢');
+    const R = ROLES[me.role], truth = me.role === '05' ? true : isDead(me); need(R.liar || a.dead === truth, '你不能說謊'); need(typeof a.dead === 'boolean', '請選一個');
+    s.d.answer = a.dead; s.d.step = 'say';
+  },
+  coinSay(s, me, a) {
+    need(s.phase === 'coin' && s.d.step === 'say' && me.id === s.coin.holder, '現在不能公布'); need(typeof a.dead === 'boolean', '請選一個');
+    say(s, 'coin', { from: me.id, to: s.d.target, said: a.dead }); (s.notes[me.id] ??= []).push({ text: `你問錢仙，銅錢推到「${s.d.answer ? '是' : '不是'}」亡者`, ids: [s.d.target] });
+    s.coinTruth = [...(s.coinTruth ?? []), { from: me.id, to: s.d.target, answer: s.d.answer, said: a.dead }]; coinPass(s);
+  },
+  dark(s, me, a) { // 逃跑階段：每個人都要選一個人，所以旁邊的人看不出誰是亡者
+    need(s.phase === 'escape', '現在不是逃跑階段'); need(s.team.includes(a.p), '只能選剛才上車的人'); need(!(me.id in s.d.picks), '你已經選了');
+    s.d.picks[me.id] = a.p; if (Object.keys(s.d.picks).length < s.players.length) return;
+    const cnt = {}; for (const p of awake(s)) { const t = s.d.picks[p.id]; cnt[t] = (cnt[t] ?? 0) + 1; }
+    const top = Math.max(...Object.values(cnt)), t = shuffle(Object.keys(cnt).filter(k => cnt[k] === top))[0];
+    s.suspects.push({ round: s.round, picks: Object.fromEntries(Object.entries(s.d.picks).filter(([k]) => !awake(s).some(p => p.id === k))) });
+    s.possessed = t; say(s, 'possessed', { p: t }); go(s, 'escaped', { p: t });
+  },
+  hunt(s, me, a) {
+    need(s.phase === 'hunt' && me.role === '19', '只有厲鬼能指認'); const t = P(s, a.p); need(t && t.id !== me.id, '請選一個人');
+    s.hunted = t.id; t.role === '07' ? end(s, 'D', 'hunt') : end(s, 'L', 'survive');
+  },
+  feedback(s, me, a) {
+    need(s.phase === 'end', '結束後才能填'); const f = { name: me.name, fun: Math.max(1, Math.min(5, a.fun | 0)), pace: String(a.pace ?? '').slice(0, 10), again: String(a.again ?? '').slice(0, 10), text: String(a.text ?? '').slice(0, 600) };
+    s.feedback = s.feedback.filter(x => x.id !== me.id); s.feedback.push({ id: me.id, ...f });
+  },
+};
+function coinPass(s) { s.coin.holder = s.d.target; s.coin.held.push(s.d.target); escape(s); }
+
+export function act(s, id, a) {
+  const me = P(s, id); need(me, '你不在這個房間');
+  if (Object.hasOwn(HOST, a.type)) { need(s.host === id, '只有房主能這樣做'); HOST[a.type](s, a); }
+  else if (a.type === 'leave') { need(s.phase === 'lobby', '遊戲進行中不能離開'); s.players = s.players.filter(p => p.id !== id); if (s.host === id) s.host = s.players.find(p => !p.bot)?.id ?? null; }
+  else if (Object.hasOwn(PLAY, a.type)) PLAY[a.type](s, me, a); else need(false, '不認得這個動作');
+  s.seq++;
+}
+
+// 每位玩家看得到的畫面資料。新增欄位時要想：這會不會洩漏別人的秘密？
+export function view(s, id) {
+  const me = P(s, id), n = s.players.length, over = s.phase === 'end', playing = s.phase !== 'lobby';
+  const v = {
+    phase: s.phase, seq: s.seq, me: id, host: s.host, game: s.game, rules: s.rules, n,
+    players: s.players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot, open: !!p.open, ...(over ? { role: p.role } : {}) })),
+    roles: rolesFor(s, Math.max(5, n)), sizes: sizesFor(s, Math.max(5, n)), rolesProblem: rolesProblem(rolesFor(s, Math.max(5, n)), n),
+  };
+  if (!playing || !me) return v;
+  Object.assign(v, {
+    round: s.round, reject: s.reject, maxReject: MAX_REJECT, leader: s.leader, possessed: s.possessed, results: s.results, need: needOf(s), blackout: blocked(s), blackoutNext: s.blackout === s.round + 1,
+    size: teamSize(s), mustLead: mustLead(s), place: PLACES[s.round], team: s.team ?? [], coin: s.coin, log: s.log,
+    self: { role: me.role, camp: camp(me), notes: s.notes[id], card: ROLES[me.role].card && !s.used[ROLES[me.role].card] ? ROLES[me.role].card : null },
+    history: s.history.map(h => ({ ...h, all: over ? h.all : undefined })),
+  });
+  const d = s.d;
+  if (s.phase === 'night') v.d = { ready: d.ready };
+  if (s.phase === 'vote') v.d = { team: d.team, sub: d.sub, voted: Object.keys(d.votes), mine: d.votes[id] };
+  if (s.phase === 'voted') v.d = d;
+  if (s.phase === 'shoot') v.d = { slots: d.slots, done: d.done, ghostRule: ghostRule(s, me), special: canSpecial(s, me) };
+  if (s.phase === 'block') v.d = { slots: d.slots };
+  if (s.phase === 'develop') v.d = { shown: d.shown.map(c => c.special ?? (c.ghost ? 'g' : 'n')), total: d.total, keptBy: d.keptBy, full: !!d.full, stop: !!d.stop };
+  if (s.phase === 'coin') v.d = { step: d.step, target: d.target, blocked: d.blocked, ...(id === s.coin.holder ? { answer: d.answer } : {}), ...(id === d.target ? { truth: me.role === '05' ? true : isDead(me), liar: !!ROLES[me.role].liar } : {}) };
+  if (s.phase === 'escape') { const aw = awake(s).some(p => p.id === id); v.d = { done: Object.keys(d.picks), mine: d.picks[id], awake: aw, ...(aw ? { mates: awake(s).filter(p => p.id in d.picks).map(p => [p.id, d.picks[p.id]]) } : {}) }; }
+  if (s.phase === 'escaped') v.d = d;
+  if (s.phase === 'hunt') v.d = { hunter: s.players.find(p => p.role === '19').id };
+  if (over) Object.assign(v, { winner: s.winner, how: s.how, hunted: s.hunted, coinTruth: s.coinTruth, fed: s.feedback.some(f => f.id === id), fedCount: s.feedback.length, feedback: id === s.host ? s.feedback.map(({ id: _, ...f }) => f) : undefined, times: id === s.host ? s.times : undefined, suspects: s.suspects });
+  return v;
+}

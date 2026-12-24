@@ -1,0 +1,9 @@
+# 鬼影實錄 線上試玩版
+
+5～10 人各用自己的手機加入同一個房間。身分與照片只存在伺服器，玩家只會收到自己該看到的資料。
+
+- 改規則、人數、角色：`src/config.js`
+- 規則引擎：`src/engine.js`；電腦玩家：`src/bot.js`；畫面：`src/ui.js`
+- `npm test`：用電腦跑完整局並檢查秘密不外洩（不能當平衡證據）
+- `npm start`：在自己的電腦上跑，開 http://localhost:8787
+- 推上 `main` 後，Cloudflare 會自動部署（`npx wrangler deploy`）
