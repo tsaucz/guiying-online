@@ -36,12 +36,13 @@ const needOf = s => s.round === STAR_ROUND && s.players.length >= STAR_FROM && s
 const amuletOn = s => s.rules.guard === 'amulet' && s.players.length >= STAR_FROM;
 const amuletNow = s => amuletOn(s) && !s.amuletUsed && !s.d.stop && AMULET_ROUNDS.includes(s.round) && s.d.shown.filter(c => c.ghost === true).length === 1;
 
-export function rolesProblem(list, n) {
+export function rolesProblem(list, n, rules = DEFAULT_RULES) {
   const c = TABLE[n]; if (!c) return '需要 5 到 10 人才能開始';
   const l = list.filter(r => ROLES[r].camp === 'L').length, d = list.length - l;
   if (l !== c.live) return `活人要選 ${c.live} 個，現在 ${l} 個`;
   if (d !== c.dead) return `亡者要選 ${c.dead} 個，現在 ${d} 個`;
   for (const r in ROLES) if (ROLES[r].need && !list.includes(r)) return `一定要有${ROLES[r].name}`;
+  for (const r of list) { const R = ROLES[r]; if (R.min > n) return `${R.name}要 ${R.min} 人以上才能放`; if (R.mode && (R.mode !== rules.mode || !rules.possess)) return `${R.name}只能放在有中邪的拍立得玩法`; }
   return '';
 }
 
@@ -66,10 +67,10 @@ function renameId(s, from, to) {
 }
 
 function start(s) {
-  const n = s.players.length, list = rolesFor(s, n), bad = rolesProblem(list, n); need(!bad, bad);
+  const n = s.players.length, list = rolesFor(s, n), bad = rolesProblem(list, n, s.rules); need(!bad, bad);
   s.players = s.players.map(p => ({ id: p.id, name: p.name, bot: p.bot, open: p.open }));
   const deal = shuffle(list); s.players.forEach((p, i) => { p.role = deal[i]; });
-  Object.assign(s, { game: s.game + 1, round: 0, reject: 0, results: [], log: [], times: [], history: [], used: {}, amuletUsed: false, blackout: null, possessed: null, winner: null, feedback: [], suspects: [], charmTruth: [], leader: s.players[rnd(n)].id });
+  Object.assign(s, { game: s.game + 1, round: 0, reject: 0, results: [], log: [], times: [], history: [], used: {}, amuletUsed: false, blackout: null, possessed: null, winner: null, feedback: [], suspects: [], charmTruth: [], haunted: [], leader: s.players[rnd(n)].id });
   s.firstLeader = s.leader;
   const i = s.players.findIndex(p => p.id === s.leader);
   const first = s.players[(i + n - 1) % n].id;
@@ -255,7 +256,7 @@ const PLAY = {
     const cnt = {}; for (const p of awake(s)) { const t = s.d.picks[p.id]; cnt[t] = (cnt[t] ?? 0) + 1; }
     const top = Math.max(...Object.values(cnt)), t = shuffle(Object.keys(cnt).filter(k => cnt[k] === top))[0];
     s.suspects.push({ round: s.round, picks: Object.fromEntries(Object.entries(s.d.picks).filter(([k]) => !awake(s).some(p => p.id === k))) });
-    s.possessed = t; say(s, 'possessed', { p: t }); go(s, 'escaped', { p: t });
+    s.possessed = t; (s.haunted ??= []).push(t); say(s, 'possessed', { p: t }); go(s, 'escaped', { p: t });
   },
   hunt(s, me, a) {
     need(s.phase === 'hunt' && me.role === '19', '只有厲鬼能指認'); const t = P(s, a.p); need(t && t.id !== me.id, '請選一個人');
@@ -290,7 +291,7 @@ export function view(s, id) {
   const v = {
     phase: s.phase, seq: s.seq, me: id, host: s.host, game: s.game, rules: s.rules, n,
     players: s.players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot, open: !!p.open, ...(over ? { role: p.role } : {}) })),
-    roles: rolesFor(s, Math.max(5, n)), sizes: sizesFor(s, Math.max(5, n)), rolesProblem: rolesProblem(rolesFor(s, Math.max(5, n)), n),
+    roles: rolesFor(s, Math.max(5, n)), sizes: sizesFor(s, Math.max(5, n)), rolesProblem: rolesProblem(rolesFor(s, Math.max(5, n)), n, s.rules),
   };
   if (!playing || !me) return v;
   Object.assign(v, {
@@ -310,6 +311,6 @@ export function view(s, id) {
   if (s.phase === 'escape') { const aw = awake(s).some(p => p.id === id); v.d = { done: Object.keys(d.picks), mine: d.picks[id], awake: aw, ...(aw ? { mates: awake(s).filter(p => p.id in d.picks).map(p => [p.id, d.picks[p.id]]) } : {}) }; }
   if (s.phase === 'escaped') v.d = d;
   if (s.phase === 'hunt') v.d = { hunter: s.players.find(p => p.role === '19').id };
-  if (over) Object.assign(v, { winner: s.winner, how: s.how, hunted: s.hunted, charmTruth: s.charmTruth, fed: s.feedback.some(f => f.id === id), fedCount: s.feedback.length, feedback: id === s.host ? s.feedback.map(({ id: _, ...f }) => f) : undefined, times: id === s.host ? s.times : undefined, suspects: s.suspects });
+  if (over) Object.assign(v, { winner: s.winner, how: s.how, hunted: s.hunted, charmTruth: s.charmTruth, haunted: s.haunted ?? [], fed: s.feedback.some(f => f.id === id), fedCount: s.feedback.length, feedback: id === s.host ? s.feedback.map(({ id: _, ...f }) => f) : undefined, times: id === s.host ? s.times : undefined, suspects: s.suspects });
   return v;
 }

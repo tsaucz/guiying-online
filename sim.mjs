@@ -11,7 +11,7 @@ for(let n=5;n<=10;n++)for(let k=0;k<+(process.argv[2]||150);k++){
  if(variant==2)act(s,host,{type:'rules',rules:k%2?{charm:false}:{possessLong:false}});
  if(k%4==1)act(s,host,{type:'rules',rules:{keep:['always','none'][k%8==1?1:0],leaderMust:k%8==1}});
  if(variant==3)act(s,host,{type:'rules',rules:{guard:['star','none'][k%2]}});
- if(variant){const l=['07',...sh(L.slice(1))].slice(0,TABLE[n].live),d=['19',...sh(D.slice(1))].slice(0,TABLE[n].dead);act(s,host,{type:'roles',n,list:[...l,...d]});}
+ if(variant){const l=['07',...sh([...L.slice(1),...(n>=7&&![1,2].includes(variant)?['30','30x']:[])]).filter(r=>r!=='30x')].slice(0,TABLE[n].live),d=['19',...sh(D.slice(1))].slice(0,TABLE[n].dead);act(s,host,{type:'roles',n,list:[...l,...d]});}
  act(s,host,{type:'start'});let g=0;
  while(s.phase!='end'){if(++g>2000)throw Error('stuck '+s.phase);ph[s.phase]=(ph[s.phase]||0)+1;let moved=false;
   for(const p of sh(s.players)){const v=view(s,p.id);

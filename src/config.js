@@ -60,6 +60,7 @@ export const ROLES = {
   '10': { name: '道具 賈崁德', camp: 'L', bal: 0, text: '工作人員。沒有特殊能力。' },
   '11': { name: '便當 范統', camp: 'L', bal: 0, text: '工作人員。沒有特殊能力。' },
   '12': { name: '實習生 吳所謂', camp: 'L', bal: 0, text: '工作人員。沒有特殊能力。' },
+  '30': { name: '金牌主持人', camp: 'L', bal: -1, min: 7, mode: 'polaroid', text: '活人獲勝時，你整局要中邪過至少一次，才跟大家一起贏。被符咒救回來也算。沒中邪過，只有你算輸。' },
   '19': { name: '厲鬼老闆娘', camp: 'D', bal: -1, need: true, ghost: 'can', text: '與亡者相認。終局負責指認驅魔少女。' },
   '13': { name: '假靈媒', camp: 'D', bal: -1, ghost: 'can', text: '與亡者相認。會混淆乩童學徒，讓他分不出誰是真的驅魔少女。' },
   '20': { name: '無影鬼', camp: 'D', bal: -1, ghost: 'can', text: '與亡者相認。驅魔少女看不到他。' },
