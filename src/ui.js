@@ -169,7 +169,7 @@ ${isHost() && !api.solo ? btn('export', `複製試玩紀錄（${v.fedCount} 份�
   // 角色卡先整批載好，再用記憶體裡的圖顯示：不會等圖，網路紀錄也看不出是哪一張
   const cards = {};
   const warm = () => v.roles.forEach(async r => { if (cards[r] !== undefined) return; cards[r] = null; for (let i = 0; i < 4; i++) { try { const q = await fetch(img(`c${r}.webp`)); if (!q.ok) throw 0; cards[r] = URL.createObjectURL(await q.blob()); return; } catch { await new Promise(z => setTimeout(z, 1500)); } } delete cards[r]; });
-  let pad = null, pinOk = null, asking = false;
+  let pad = null, pinOk = null, asking = false, pinned = null;
   // 密碼鍵盤。mode：enter 輸入、set 第一次設、new 改密碼。畫面對每個人都一樣
   function drawPad() {
     const P = pad, t = P.mode === 'enter' ? '輸入密碼' : P.first ? '再按一次' : P.mode === 'new' ? '設新的 4 位數密碼' : '設一組 4 位數密碼', n = P.val.length;
@@ -183,7 +183,7 @@ ${isHost() && !api.solo ? btn('export', `複製試玩紀錄（${v.fedCount} 份�
   }
   async function unlock() {
     if (asking) return; asking = true; const P = pad; if (P) P.wait = true;
-    try { const r = P?.mode === 'new' ? await api.peek(code, token, P.old, P.val) : await api.peek(code, token, P?.val); if (pad !== P) return; pinOk = P?.val ?? null; pad = null; ui.seen = true; draw(); identity(r); if (P?.mode === 'new') toast('密碼改好了'); }
+    try { const r = P?.mode === 'new' ? await api.peek(code, token, P.old, P.val) : await api.peek(code, token, P?.val); if (pad !== P) return; pinOk = P?.val ?? null; pinned = token; pad = null; ui.seen = true; draw(); identity(r); if (P?.mode === 'new') toast('密碼改好了'); }
     catch (e) { if (P && pad === P) { Object.assign(P, { wait: false, val: '', first: null, msg: e.message || '連不上，再試一次' }); drawPad(); } else toast(e.message || '連不上，再試一次'); } finally { asking = false; }
   }
   function identity(r) {
@@ -292,7 +292,7 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3>${api.solo ? '' : `<p class=
     create: () => enter(n => api.create(n)), join: () => { const c = $('#code').value.replace(/\D/g, ''); if (c.length !== 5) return toast('房號是 5 位數字'); enter(n => api.join(c, n)); }, solo: () => enter(n => api.create(n, ui.cnt ?? 7)),
     cnt: b => { ui.cnt = +b.dataset.n; $('#cnt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); },
     copy: async () => { try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: '鬼影實錄', text: `來玩《鬼影實錄》，房號 ${code}`, url: link() }); else { await navigator.clipboard.writeText(link()); toast('連結複製好了'); } } catch (e) { if (e.name !== 'AbortError') toast(link()); } },
-    qr: () => { ui.qr = !ui.qr; draw(); }, id: () => api.solo ? unlock() : openPad(v.pin ? 'enter' : 'set'), key: b => press(b.dataset.k), unlock, newpin: () => openPad('new'), rec: () => book('rec'), rd: b => { book('rec'); document.getElementById('r' + b.dataset.i)?.scrollIntoView({ block: 'start' }); }, tab: b => book(b.dataset.t, true), close, ab: () => { ui.ab = true; book('set'); },
+    qr: () => { ui.qr = !ui.qr; draw(); }, id: () => api.solo ? unlock() : openPad(v.pin || pinned === token ? 'enter' : 'set'), key: b => press(b.dataset.k), unlock, newpin: () => openPad('new'), rec: () => book('rec'), rd: b => { book('rec'); document.getElementById('r' + b.dataset.i)?.scrollIntoView({ block: 'start' }); }, tab: b => book(b.dataset.t, true), close, ab: () => { ui.ab = true; book('set'); },
     out: () => { store.set('seat', null); token = null; run++; close(); try { history.replaceState(null, '', location.pathname); } catch {} home(); },
     mode: b => send({ type: 'rules', rules: { mode: b.dataset.m } }), keep: b => send({ type: 'rules', rules: { keep: b.dataset.m } }), guard: b => send({ type: 'rules', rules: { guard: b.dataset.m } }), rule: b => { const k = b.dataset.k; send({ type: 'rules', rules: { [k]: !v.rules[k] } }); },
     size: b => send({ type: 'size', n: Math.max(5, v.n), i: +b.dataset.i, v: +b.dataset.v }), role: b => { if (!isHost()) return toast(ROLES[b.dataset.r].text); const r = b.dataset.r; toast(ROLES[r].text); send({ type: 'roles', n: Math.max(5, v.n), list: v.roles.includes(r) ? v.roles.filter(x => x !== r) : [...v.roles, r] }); }, roleReset: () => send({ type: 'roles', n: Math.max(5, v.n), reset: true }),
