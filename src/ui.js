@@ -89,7 +89,7 @@ ${set}</main>`,
     switch (v.phase) {
       case 'night': return d.ready.includes(v.me) ? [false, `${wait(rest(d.ready))} 看身分`] : [true, ui.seen ? '記好了，蓋回去' : '翻開你的身分牌'];
       case 'eyes': return [false, d.steps[d.i].o];
-      case 'team': { if (!L) return [false, `等隊長 ${nm(v.leader)} 選人`]; const t = ui.team ?? [], k = v.size - t.length; return [true, k > 0 ? `點圓片發車票，還有 ${k} 張` : v.subOn && !t.includes(v.me) && !ui.sub ? '你沒上車，照片交給誰放？' : '名單好了，開始投票']; }
+      case 'team': { if (!L) return [false, `等隊長 ${nm(v.leader)} 選人`]; const t = ui.team ?? [], k = v.size - t.length; return [true, k > 0 ? t.length || v.mustLead ? `點圓片發車票，還有 ${k} 張` : `派 ${k} 個人上車，你可以不上車` : v.subOn && !t.includes(v.me) && !ui.sub ? '你沒上車，照片交給誰放？' : '名單好了，開始投票']; }
       case 'vote': return d.voted.includes(v.me) ? [false, `${wait(rest(d.voted))} 投票`] : [true, '這些人可以上車嗎？'];
       case 'voted': return nx(d.pass ? '過半同意，出發' : '沒過半，換隊長');
       case 'shoot': return d.slots.includes(v.me) && !d.done.includes(v.me) ? [true, d.slots.filter(i => i === v.me).length > 1 ? '兩副照片，各選一張' : '選一張照片放進相機'] : [false, `${wait([...new Set(d.slots)].filter(i => !d.done.includes(i)))} 放照片`];
@@ -125,11 +125,11 @@ ${set}</main>`,
     switch (v.phase) {
       case 'night': return [false, `用手機翻開身分牌，還有 ${rest(d.ready).length} 人`];
       case 'eyes': return [false, '默認階段'];
-      case 'team': { const t = ui.team ?? [], k = v.size - t.length; return [true, k > 0 ? `隊長 ${l}，派 ${v.size} 張車票` : v.subOn && !t.includes(v.leader) && !ui.sub ? '隊長沒上車，照片交給誰放？' : '名單好了，準備表決']; }
+      case 'team': { const t = ui.team ?? [], k = v.size - t.length; return [true, k > 0 ? t.length || v.mustLead ? `隊長 ${l}，還要派 ${k} 張車票` : `隊長 ${l}，派 ${v.size} 人，自己可以不上車` : v.subOn && !t.includes(v.leader) && !ui.sub ? '隊長沒上車，照片交給誰放？' : '名單好了，準備表決']; }
       case 'vote': return [true, '用投票卡表決，過半才出任務'];
       case 'shoot': return [false, `上車的人看手機放照片，還有 ${new Set(d.slots.filter(i => !d.done.includes(i))).size} 人`];
       case 'block': return [true, `隊長 ${l}，留一張不洗`];
-      case 'develop': return [true, d.full ? '照片出完了' : `隊長 ${l}，按紅色快門`];
+      case 'develop': return [true, d.full ? '照片出完了' : d.shown.length ? `隊長 ${l}，還有照片沒看` : `隊長 ${l}，按紅色快門`];
       case 'amulet': return [true, `隊長 ${l}，用護身符擋掉嗎？`];
       case 'charm': { const U = no(v.charm.user); return [d.step !== 'push', d.step === 'push' ? `${no(d.target)}，看手機回答` : d.step === 'say' ? v.one ? `${U}，公開說結果` : `${U} 看手機，再公開說結果` : `${U}，符咒用在誰身上？`]; }
       case 'escape': return [false, `每個人都看手機選一個人，還有 ${rest(d.done).length} 人`];
@@ -156,12 +156,11 @@ ${set}</main>`,
       return [`<div class="mid eye"><button type="button" class="hold" data-hold aria-label="按住睜眼"><span class="lid ${L ? 'open' : ''}"></span></button><p>${L ? L.mine ? L.text : '現在不是你睜眼' : st.see ? '按住眼睛，看看是不是你' : '眼睛閉好'}</p></div>${seats(p => ({ cls: L?.mine ? L.ids.includes(p.id) ? 'on' : 'off' : '' }))}`, ''];
     },
     team() {
-      const me = lead(), I = T() ? v.leader : v.me, can = v.subOn && !v.mustLead && v.possessed !== I, t = ui.team ??= v.mustLead || can ? [I] : [], out = v.subOn && !t.includes(I), size = v.size, left = me ? size - t.length : size;
-      const mid = `<div class="mid duo"><span class="pol spot"><span class="im"><img src="${place('n')}" alt=""></span><span class="cap">${v.place[1]}<small>${v.place[2]}</small></span></span><div class="tics" role="img" aria-label="還有 ${left} 張車票">${Array(size).fill().map((_, i) => `<em class="tic ${i < left ? '' : 'gone'}">上車</em>`).join('')}</div></div>`;
+      const me = lead(), I = T() ? v.leader : v.me, t = ui.team ??= v.mustLead ? [I] : [], out = v.subOn && !t.includes(I), size = v.size, left = me ? size - t.length : size;
+      const full = t.length === size, ask = me && full && out, mid = `<div class="mid duo"><span class="pol spot"><span class="im"><img src="${place('n')}" alt=""></span><span class="cap">${v.place[1]}<small>${v.place[2]}</small></span></span>${ask ? `<div class="use subs">${t.map(i => `<button type="button" class="vt ${ui.sub === i ? 'on' : ''}" data-a="sub" data-p="${i}" aria-pressed="${ui.sub === i}">${nm(i)}代放</button>`).join('')}</div>` : `<div class="tics" role="img" aria-label="還有 ${left} 張車票">${Array(size).fill().map((_, i) => `<em class="tic ${i < left ? '' : 'gone'}">上車</em>`).join('')}</div>`}</div>`;
       if (!me) return [mid + seats(), ''];
-      const full = t.length === size, ask = full && out;
       return [mid + seats(p => ({ act: 'pick', tic: t.includes(p.id), cls: t.includes(p.id) ? 'on' : p.id === v.possessed ? 'off' : '', dis: p.id === v.possessed || (v.mustLead && p.id === I), note: ui.sub === p.id && ask ? '代放一張' : undefined })),
-        btn('team', v.reject >= v.maxReject ? '直接出發' : T() ? '開始表決' : '開始投票', { dis: !full || (out && !ui.sub) }), ask ? `<div class="pick">${t.map(i => `<button type="button" data-a="sub" data-p="${i}" class="${ui.sub === i ? 'on' : ''}">${nm(i)}</button>`).join('')}</div>` : ''];
+        btn('team', v.reject >= v.maxReject ? '直接出發' : T() ? '開始表決' : '開始投票', { dis: !full || (out && !ui.sub) })];
     },
     vote() {
       if (T()) return [`<div class="mid duo votes big2">${[[1, 'vote-go', '出任務'], [0, 'vote-no', '沒過，換隊長']].map(([y, n, t]) => `<button type="button" class="card1 vc" data-a="verdict" data-y="${y}" aria-label="${t}">${prop(n)}<b>${t}</b></button>`).join('')}</div>${seats()}`, '<button type="button" class="tx" data-a="redo">改名單</button>'];
@@ -186,7 +185,7 @@ ${set}</main>`,
       const d = v.d, n = d.shown.length, c = d.shown[n - 1], pic = c === 'n' || c === 'g', kept = d.keptBy ? [mini('', '不洗')] : [];
       if (v.rules.mode === 'digital') return [`<div class="mid">${camera()}<div class="fan n${n}">${d.shown.map(x => mini(x)).join('')}</div></div>${seats()}`, nextBtn('繼續')];
       const out = n ? `<span class="pol dev" id="ph${n}"><span class="im"><img src="${pic ? place('n') : img(c)}" alt=""><img class="g" src="${pic ? place(c) : img(c)}" alt=""></span><span class="cap"><span>${pic ? v.place[1] : CARDS[c].name}</span><span class="late ${c === 'g' ? 'gst' : ''}">${pic ? c === 'g' ? '有鬼' : '正常' : '專屬卡'}</span></span></span>` : '';
-      return [`<div class="mid">${camera(out, !d.full && lead())}${row([...d.shown.slice(0, -1).map(x => mini(x)), ...(n ? [slot] : []), ...Array(d.stop ? 0 : Math.max(0, d.total - n)).fill(mini('')), ...kept], `已經出 ${n} 張，一共 ${d.total} 張`)}</div>${seats()}`, d.full ? `<div class="late">${nextBtn('繼續')}</div>` : T() ? '' : lead() ? `<div class="${n ? 'late' : ''}">${btn('develop', '按快門', { cls: 'red' })}</div>` : ''];
+      return [`<div class="mid">${camera(out, !d.full && lead())}${row([...d.shown.slice(0, -1).map(x => mini(x)), ...(n ? [slot] : []), ...Array(d.stop ? 0 : Math.max(0, d.total - n)).fill(mini('')), ...kept], `已經出 ${n} 張，一共 ${d.total} 張`)}</div>${seats()}`, d.full ? `<div class="late">${nextBtn('繼續')}</div>` : T() && !n ? '' : lead() ? `<div class="${n ? 'late' : ''}">${btn('develop', n ? '再按快門，看下一張' : '按快門', { cls: 'red' })}</div>` : ''];
     },
     amulet() {
       return [`<div class="mid duo">${prop('bell', 'bell', '護身符')}<div class="fan n${Math.max(2, v.d.shown.length)}">${v.d.shown.map(c => mini(c)).join('')}</div></div>${seats()}`, lead() ? `<div class="votes">${vt('amulet', 1, '用掉')}${vt('amulet', 0, '先不用')}</div>` : ''];

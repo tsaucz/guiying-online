@@ -25,7 +25,8 @@ const lay = () => T.evaluate(() => {
   const c = document.querySelector('.pass') ?? document.querySelector('.ctr'); if (!c) return [];
   return [...c.querySelectorAll('button,h2,.pol,.cam')].filter(x => { const r = x.getBoundingClientRect(); return r.width && !x.closest('.abt') && (r.bottom > innerHeight + 2 || r.right > innerWidth + 2 || r.top < -2); }).map(x => x.className || x.tagName).slice(0, 4);
 });
-const any = s => T.locator(`${s}:not([disabled])`).evaluateAll(l => l[Math.floor(Math.random() * l.length)]?.click());
+// 真的用手指點：被別的東西蓋住就會失敗
+const any = async s => { const l = T.locator(`${s}:not([disabled])`), k = await l.count(), ok = []; for (let i = 0; i < k; i++) if (await l.nth(i).isVisible()) ok.push(i); if (ok.length) await l.nth(R(ok)).click({ timeout: 5000 }).catch(e => { errs.push(`點不到 ${s} ${(e.message.match(/<[^>]+> (from .*)?intercepts/) ?? [''])[0].slice(0, 160)}`); }); };
 if (process.env.MODE) { await T.click('[data-a=tset]'); await T.click(`[data-a=mode][data-m=${process.env.MODE}]`); await T.waitForTimeout(400); await T.click('[data-a=tset]'); }
 await T.click('[data-a=start]'); const t0 = Date.now(); let done = 0, who = 0;
 while (Date.now() - t0 < 400000) {
@@ -49,6 +50,7 @@ while (Date.now() - t0 < 400000) {
   else if (a === 'verdict') await T.click(`[data-a=verdict][data-y="${Math.random() < .8 ? 1 : 0}"]`);
   else if (['bl', 'cp', 'hk', 'told', 'amulet', 'psPush'].includes(a)) await any(`[data-a=${a}]`);
   else if (a === 'eyeN') { await T.waitForTimeout(150); await T.click('[data-a=eyeN]').catch(() => {}); }
+  else if (a === 'develop') { await T.waitForTimeout(250); await T.click(await T.$('.acts [data-a=develop]') ? '.acts [data-a=develop]' : '.sh'); } // 要真的點得到
   else if (a !== 'wait') { if (await T.$('.cam .dev')) await T.waitForTimeout(D ? 1500 : 300); await any(`[data-a=${a}]`); }
   await T.waitForTimeout(110);
 }
