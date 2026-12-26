@@ -6,7 +6,7 @@ const T=await mk(+W,+H),P=[];const snap=async(p,k)=>{if(D&&!seen.has(k)){seen.ad
 await T.goto(U);await snap(T,'t00首頁');await T.click('[data-a=table]');await T.waitForSelector('.code b');const code=(await T.textContent('.code b')).trim();await snap(T,'t01開桌');
 for(let i=0;i<N;i++){const p=await mk(390,760);P.push(p);await p.goto(U+'/#'+code);if(!i)await snap(p,'p00掃碼');await p.fill('#name',['阿明','小華','大雄哥','Yy','美美','志豪','小芳','阿凱','婷婷','老王'][i]);await p.click('[data-a=join]');await p.waitForSelector('.me1')}
 await snap(P[1],'p01等開始');await T.waitForFunction(n=>document.querySelectorAll('.at').length===n,N);await T.click('.at:nth-child(1) .tk');await T.click('.at:nth-child(3) .tk');await T.waitForTimeout(400);await snap(T,'t02入座');console.log('換位後',(await T.$$eval('.at b',x=>x.map(e=>e.textContent))).join());
-await T.click('[data-a=tset]');await snap(T,'t03規則');await T.click('[data-a=tset]');await T.click('[data-a=start]');
+await T.click('[data-a=tset]');await snap(T,'t03規則');if(process.env.MODE){await T.click(`[data-a=mode][data-m=${process.env.MODE}]`);await T.waitForTimeout(400)}await T.click('[data-a=tset]');await T.click('[data-a=start]');
 for(const p of P){await p.waitForSelector('.idb');await p.click('.idb');for(const c of '12341234')await p.click(`[data-k="${c}"]`);await p.waitForSelector('.idv');await snap(p,'p02身分');await p.click('.idv [data-a=close]');if(p===P[2])await snap(T,'t04看身分');await p.click('[data-a=ready]')}
 await T.waitForSelector('.eye');const lines=[];for(let i=0;i<20&&await T.$('.eye,.lid');i++){lines.push(await T.textContent('.told').catch(()=>''));await snap(T,'t05默認'+i);if(!i)await snap(P[0],'p03默認');await T.waitForTimeout(350);await T.click('[data-a=eyeN]').catch(()=>{});await T.waitForTimeout(150)}console.log([...new Set(lines)].join('\n'));
 const R=a=>a[Math.floor(Math.random()*a.length)],t0=Date.now();let done=0,redo=0;
@@ -20,7 +20,7 @@ while(Date.now()-t0<400000){
  else if(a==='team'){await snap(T,'t2名單好');await T.click('.acts [data-a=team]')}
  else if(a==='verdict'){await T.click(`[data-a=verdict][data-y="${Math.random()<.7?1:0}"]`)}
  else if(a==='amulet')await T.click(`[data-a=amulet][data-y="${+(Math.random()<.5)}"]`);else if(['bl','cp','hk','told'].includes(a))await R(await T.$$(`[data-a=${a}]:not([disabled])`)).click();
- else if(!a.startsWith('wait')){if(await T.$('.cam .dev'))await T.waitForTimeout(D?3600:300);if(a==='next'&&await T.$('.cam .dev'))await snap(T,'t2照片');await T.evaluate(a=>[...document.querySelectorAll(`[data-a=${a}]`)].find(x=>!x.disabled)?.click(),a)}
+ else if(!a.startsWith('wait')){if(await T.$('.cam .dev'))await T.waitForTimeout(D?3600:300);if(a==='next'&&await T.$('.cam .dev'))await snap(T,'t2照片');{const l=T.locator(`.acts [data-a=${a}]:not([disabled]), .sh[data-a=${a}]`),k=await l.count();await l.nth(a==='develop'&&k>1?k-1:0).click({timeout:5000}).catch(e=>errs.push('點不到 '+a+' '+(e.message.match(/<[^>]+> .*intercepts/)??[''])[0].slice(0,120)))}}
  await T.waitForTimeout(90)}
 if(done){await T.waitForTimeout(300);await snap(T,'t9結局');await snap(P[0],'p9結局');await T.reload();await T.waitForSelector('[data-a=again]');await T.click('[data-a=again]');await T.waitForSelector('.code')}
 console.log(JSON.stringify({N,size:W+'x'+H,done:!!done,sec:(Date.now()-t0)/1000|0,errs:[...new Set(errs)].slice(0,8)}));await b.close();
