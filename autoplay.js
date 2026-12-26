@@ -10,7 +10,9 @@ export function decide(v) {
     if (x.text.startsWith('你用符咒查')) known[x.ids[0]] = x.text.includes('亡者') ? .8 : .1;
   }
   const sus = Object.fromEntries(ids.map(i => [i, .3 + R() * .08]));
-  for (const h of v.history ?? []) { if (h.result === 'void') continue; const t = h.team.filter(i => i !== me); for (const i of t) sus[i] += h.ghosts ? h.ghosts / t.length * .7 : -.08; }
+  // 靈異照片算在它拍的那一場的小隊頭上；洗出來都正常，那一隊就少一點嫌疑
+  const teamOf = r => (v.history.find(h => h.round === r && h.result !== 'void')?.team ?? v.team ?? []).filter(i => i !== me);
+  for (const h of v.history ?? []) { if (h.result === 'void') continue; h.cards.forEach((c, i) => { const t = teamOf(h.from[i]); if (c === 'g') for (const p of t) sus[p] += .7 / t.length; if (c === 'n') for (const p of t) sus[p] -= .08 / t.length; }); }
   const pub = { ...sus }; for (const i in known) sus[i] = known[i]; sus[me] = dead ? 1 : 0;
   const low = l => [...l].sort((a, b) => sus[a] - sus[b]), high = l => low(l).reverse(), mate = i => i === me || (dead && known[i]);
   switch (v.phase) {
@@ -34,10 +36,9 @@ export function decide(v) {
       const k = d.slots.filter(i => i === me).length, g = d.ghostRule;
       return { type: 'shoot', ghost: Array.from({ length: k }, () => g === 'must' || (g === 'can' && R() < (v.round ? .85 : .6))), special: !!d.special && (d.special === 'switch' ? R() < .3 : v.round > 1 && Math.max(...d.slots.map(i => sus[i])) > .5) };
     }
-    case 'block': {
-      if (v.leader !== me) return null; const c = d.slots.map((id, i) => i);
-      if (dead) { const l = c.filter(i => !mate(d.slots[i])); return { type: 'block', i: pick(l.length ? l : c) }; }
-      return { type: 'block', i: c.sort((a, b) => sus[d.slots[b]] - sus[d.slots[a]])[0] };
+    case 'load': { // 舊的一疊和新的一疊，哪邊比較像有鬼
+      if (v.leader !== me) return null; const av = t => t.length ? t.reduce((a, i) => a + sus[i], 0) / t.length : 0;
+      const old = v.film.reduce((a, r) => a + av(teamOf(r)), 0) / v.film.length, fresh = av([...v.team, ...(v.sub ? [v.sub] : [])]); return { type: 'load', top: dead ? old > fresh : old < fresh };
     }
     case 'develop': return v.leader === me ? { type: d.full ? 'next' : 'develop' } : null;
     case 'amulet': return v.leader === me ? { type: 'amulet', use: !dead } : null;
@@ -46,8 +47,8 @@ export function decide(v) {
       if (v.charm.user !== me) return null;
       if (d.step === 'say') return { type: 'charmSay', dead: dead ? (mate(d.target) ? false : R() < .5) : d.answer };
       const p = v.possessed, small = !v.charm.holder;
-      if (d.save && (dead ? mate(p) : p === me || sus[p] < .45)) return { type: 'charm', use: 'save' };
-      if (!d.targets.length || (small && v.round < 2 && R() < .7)) return { type: 'charm', use: 'skip' };
+      if (p && (dead ? mate(p) : p === me || sus[p] < .6)) return { type: 'charm', use: 'check', p };
+      if (dead && p) d.targets = d.targets.filter(i => i !== p); if (!d.targets.length || (small && v.round < 2 && R() < .7)) return { type: 'charm', use: 'skip' };
       return { type: 'charm', use: 'check', p: dead ? pick(d.targets) : high(d.targets)[0] };
     }
     case 'escape': {

@@ -16,11 +16,11 @@ const tall={};const t0=Date.now();let done=false,games=0;const acts=async(p,i)=>
   const f=q('.foot .btn')[0];if(f&&!['again','leave'].includes(f.dataset.a))return go(f);
   if(document.querySelector('.stage [data-a=id]')&&!document.querySelector('[data-a=ready]:not(:disabled)')&&document.querySelector('[data-a=ready]'))return go(q('.stage [data-a=id]')[0]);
   const r=a=>a[Math.floor(Math.random()*a.length)];
-  const cu=q('[data-a=cu]:not(.on)');if(cu.length&&Math.random()<.3)return go(cu[0]);if(q('[data-a=charmSkip]').length&&Math.random()<.1)return go(q('[data-a=charmSkip]')[0]);
+ if(q('[data-a=load]').length)return go(r(q('[data-a=load]')));if(q('[data-a=charmSkip]').length&&Math.random()<.1)return go(q('[data-a=charmSkip]')[0]);
   if(document.querySelector('.foot [data-a=team]')){const w=q('[data-a=pick].on').find(x=>x.querySelector('.me'));if(w&&Math.random()<.35)return go(w);const u=q('[data-a=sub]');return go(r(u.length?u:q('[data-a=pick]:not(.on):not(.off)')))}
   if(q('[data-a=vote]').length&&!document.querySelector('.vc.on'))return go(q('[data-a=vote]')[Math.random()<.75?0:1]);
   if(document.querySelector('.foot [data-a=shoot]')){for(const row of document.querySelectorAll('.two'))if(!row.querySelector('.on')){return go(r([...row.querySelectorAll('button:not(:disabled)')]))}}
-  for(const a of ['bl','cp','dk','hk'])if(document.querySelector(`.foot .btn:disabled`)&&q(`[data-a=${a}]`).length)return go(r(q(`[data-a=${a}]`)));
+  for(const a of ['cp','dk','hk'])if(document.querySelector(`.foot .btn:disabled`)&&q(`[data-a=${a}]`).length)return go(r(q(`[data-a=${a}]`)));
   for(const a of ['push','told','amulet'])if(q(`[data-a=${a}]`).length)return go(r(q(`[data-a=${a}]`)));
  })};
 while(Date.now()-t0<(+process.env.T||45000)){let any=false;await Promise.all(pages.map(p=>p.waitForFunction(()=>!document.querySelector('.rvl'),null,{timeout:25000})));for(let i=0;i<N;i++){const p=pages[i];const nm=await p.evaluate(()=>{const f=document.querySelector('.foot .btn')?.dataset.a,s=document.querySelector('.scare');if(s)return'scare';const h=document.querySelector('.cue')?.innerText||'';return (f||'wait')+'_'+h.replace(/[^\u4e00-\u9fff]/g,'').replace(/玩家|房主/g,'').slice(0,9)});await snap(p,nm);if(shot&&nm.startsWith('ready')&&i<2&&!seen.has('id'+i)){await p.evaluate(()=>document.querySelector('.idb').click());await snap(p,'id'+i)}

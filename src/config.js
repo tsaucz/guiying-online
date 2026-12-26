@@ -28,11 +28,12 @@ export const DEFAULT_RULES = {
   possess: true,          // 拍到鬼後有逃跑階段與中邪（只在拍立得玩法）
   possessLong: true,      // true 中邪到用符咒解除為止，同時最多一人 / false 只停下一次
   min3: false,            // 拍立得玩法每次至少 3 人上車（原表是 2 人的場次改成 3 人）
-  charm: true,            // 符咒：查一個人是不是亡者，或救一個中邪的人（數位相機玩法只能查）
-  keep: 'out',            // 拍立得玩法留一張在相機裡不洗（隊長選）：out 隊長不在車上時才留 / always 每次都留 / none 都不留。洗出的張數等於小隊人數
+  charm: true,            // 符咒：查一個人是不是亡者，他正在中邪就順便解除
+  keep: 'out',            // 拍立得玩法少洗一張，最後那張自動留在相機裡，沒有人知道是誰的：out 隊長不在車上時才留 / always 每次都留 / none 都不留。洗出的張數等於小隊人數
+  oldCounts: true,        // 待使用者決定：相機裡的舊照片洗出來時，true 算這一場的結果並佔一張 / false 只揭曉，不算也不佔張數
+  charmFirst: false,      // 拍到鬼之後的順序：false 先中邪再用符咒 / true 先用符咒再中邪（2026-12-26 以前的順序）
   leaderMust: false,      // 拍立得玩法：隊長一定上車（中邪時除外）。預設關：隊長可以不上車，把自己的照片交給一名隊員代放（小隊人數不變，照片多一張）
   guard: 'amulet',        // 7 人以上才有作用：amulet 護身符 / star 第 4 次要兩張靈異才算拍到鬼 / none 都不要
-  retakeShowsKept: true,  // 暫定：重拍翻開的照片包含隊長擋下的那一張（keep 不是 none 才有作用）
 };
 export const AMULET_ROUNDS = [2, 3, 4]; // 護身符：第 3～5 回合，整局一次，剛好一張靈異照片時由當回合隊長決定
 export const STAR_ROUND = 3;      // 第 4 回合（從 0 算）

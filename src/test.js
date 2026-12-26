@@ -4,7 +4,7 @@ import { PLACES } from './config.js';
 const $ = q => document.querySelector(q), sleep = ms => new Promise(r => setTimeout(r, ms)), pick = a => a[Math.floor(Math.random() * a.length)], mix = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
 const NAMES = ['阿宏', '小雯', '大寶', '阿芬', '志明', '小玉', '國棟', '美惠', '阿吉', '春嬌'], PIN = '0000';
 // 後面的字：p 只在大家用手機時有，o 只在只用一台時有
-const JUMP = [['lobby', '從頭開始', '掃碼、排座位', 'p'], ['lobby', '從頭開始', '選人數、排座位', 'o'], ['night', '看身分牌', '輪流傳著看', 'o'], ['eyes', '默認階段', '聽旁白'], ['team', '派票', '點圓片，再表決'], ['shoot', '手機放照片', '上車的人偷偷選', 'p'], ['shoot', '放照片', '上車的人輪流選', 'o'], ['develop', '按快門', '照片一張一張出來'], ['charm', '符咒查驗', '對方選，你看結果'], ['escape', '選誰中邪', '輪流傳著選', 'o'], ['escaped', '中邪', '有鬼臉和聲音'], ['hunt', '抓交替', '厲鬼認驅魔少女'], ['end', '結局', '公布身分']];
+const JUMP = [['lobby', '從頭開始', '掃碼、排座位', 'p'], ['lobby', '從頭開始', '選人數、排座位', 'o'], ['night', '看身分牌', '輪流傳著看', 'o'], ['eyes', '默認階段', '聽旁白'], ['team', '派票', '點圓片，再表決'], ['shoot', '手機放照片', '上車的人偷偷選', 'p'], ['shoot', '放照片', '上車的人輪流選', 'o'], ['develop', '按快門', '照片一張一張出來'], ['load', '放舊照片', '最上面或最下面'], ['charm', '符咒', '查驗，順便解除中邪'], ['escape', '選誰中邪', '輪流傳著選', 'o'], ['escaped', '中邪', '有鬼臉和聲音'], ['hunt', '抓交替', '厲鬼認驅魔少女'], ['end', '結局', '公布身分']];
 let code, table, seats = [], n = 5, v = null, open = -1, run = 0, fast = false, busy = false, one = false; // one：只用一台；open：正在看哪支手機，-1 是桌上那台
 let dev = 'auto'; const SIZE = { auto: ['這個螢幕'], pad: ['iPad', 1080, 740], open: ['折疊機展開', 720, 780], shut: ['折疊機收合', 344, 780], phone: ['一般手機', 390, 740] }; // 桌上那台的大小，玩到一半也能換
 const mine = id => seats.find(s => s.id === id), poll = (t, seq = -1) => api.poll(code, t, seq), tab = a => api.act(code, table, a);
@@ -49,6 +49,7 @@ async function phones(wait, ghost, max) { // ghost：快轉時指定要不要出
   return todo.length;
 }
 /* ---------- 桌上那台的一步 ---------- */
+let away = false; // 要看「放舊照片」：讓隊長不上車，相機裡就一定會留下照片
 async function step(ghost) {
   const d = v.d ?? {}, ids = v.players.map(p => p.id);
   switch (v.phase) {
@@ -56,11 +57,11 @@ async function step(ghost) {
     case 'eyes': return tab({ type: 'eyes', i: d.i });
     case 'team': {
       const camp = i => mine(i)?.camp, ok = mix(ids.filter(i => i !== v.possessed)), team = []; const put = i => { if (i && ok.includes(i) && !team.includes(i) && team.length < v.size) team.push(i); };
-      if (ghost) ok.filter(i => camp(i) === 'D').slice(0, 2).forEach(put); if (ghost === false) ok.filter(i => camp(i) === 'L').forEach(put); else put(v.leader); if (v.mustLead && !team.includes(v.leader)) { team.pop(); put(v.leader); } ok.forEach(put);
+      if (ghost) ok.filter(i => camp(i) === 'D').slice(0, 2).forEach(put); if (ghost === false) ok.filter(i => camp(i) === 'L').forEach(put); else if (!away) put(v.leader); if (v.mustLead && !team.includes(v.leader)) { team.pop(); put(v.leader); } ok.filter(i => !away || i !== v.leader).forEach(put); ok.forEach(put);
       return tab({ type: 'team', team, sub: team[0] });
     }
     case 'vote': return tab({ type: 'verdict', pass: true });
-    case 'block': { const l = d.slots.map((s, i) => i), good = l.filter(i => mine(d.slots[i])?.camp === (ghost ? 'L' : 'D')); return tab({ type: 'block', i: ghost != null && good.length ? good[0] : pick(l) }); }
+    case 'load': return tab({ type: 'load', top: ghost == null && Math.random() < .5 });
     case 'develop': return tab(d.full ? { type: 'next', at: 'develop' } : { type: 'develop' });
     case 'result': case 'escaped': return tab({ type: 'next', at: v.phase });
     case 'amulet': return tab({ type: 'amulet', use: false });
@@ -71,7 +72,7 @@ async function step(ghost) {
 }
 // 重新開一局，快轉到指定的地方。照規則一步一步按，只是按得很快
 async function jump(to) {
-  if (busy) return; busy = fast = true; $('#t')?.contentWindow?.hello?.(); view(-1); $('#panel').hidden = true; $('#fast').hidden = false;
+  if (busy) return; busy = fast = true; away = to === 'load'; $('#t')?.contentWindow?.hello?.(); view(-1); $('#panel').hidden = true; $('#fast').hidden = false;
   try {
     if (!v || !table) await fresh(); v = await poll(table); if (v.gone) { await fresh(); await poll(table).then(sync); }
     if (v.phase === 'end') await tab({ type: 'again' }); else if (v.phase !== 'lobby') await tab({ type: 'abort' });
@@ -87,7 +88,7 @@ async function jump(to) {
       if (v.phase !== to) toast('這次沒走到，再按一次');
     }
   } catch (e) { toast(e.message || '沒有成功，再按一次'); }
-  busy = fast = false; $('#fast').hidden = true; const rider = to === 'shoot' && !one && v?.phase === 'shoot' ? seats.findIndex(s => v.d.slots.includes(s.id)) : -1; if (rider >= 0) view(rider); draw(); if (!one) phones(600); else if (to !== 'lobby') setTimeout(() => $('#t')?.contentDocument?.querySelector('[data-a=psBack]')?.click(), 400);
+  busy = fast = away = false; $('#fast').hidden = true; const rider = to === 'shoot' && !one && v?.phase === 'shoot' ? seats.findIndex(s => v.d.slots.includes(s.id)) : -1; if (rider >= 0) view(rider); draw(); if (!one) phones(600); else if (to !== 'lobby') setTimeout(() => $('#t')?.contentDocument?.querySelector('[data-a=psBack]')?.click(), 400);
 }
 async function size(k) { if (busy) return; n = k; busy = true; try { v = await poll(table); if (v.phase === 'end') await tab({ type: 'again' }); else if (v.phase !== 'lobby') await tab({ type: 'abort' }); view(-1); await fill(); } catch (e) { toast(e.message); } busy = false; $('#panel').hidden = true; draw(); }
 

@@ -20,7 +20,7 @@ const st = () => T.evaluate(() => {
   if (f('.scare')[0]) return 'scare'; if (f('[data-k="1"]')[0]) return 'pad'; if (f('#sec')[0]) return 'sec';
   for (const a of ['psBack', 'psMe', 'psPush', 'psPh', 'psDk', 'again', 'eyeN']) if (f(`[data-a=${a}]`)[0]) return a;
   if (f('.acts [data-a=verdict]')[0]) return 'verdict'; const x = f('.acts .btn,.sh')[0]; if (x) return x.dataset.a;
-  return f('[data-a=pick],[data-a=verdict],[data-a=bl],[data-a=amulet],[data-a=told],[data-a=cp],[data-a=hk]')[0]?.dataset.a ?? 'wait';
+  return f('[data-a=pick],[data-a=verdict],[data-a=load],[data-a=amulet],[data-a=told],[data-a=cp],[data-a=hk]')[0]?.dataset.a ?? 'wait';
 });
 const tall = {}, lay = () => T.evaluate(() => {
   const c = document.querySelector('.pass') ?? document.querySelector('.ctr') ?? document.querySelector('.cp'); if (!c) return [];
@@ -50,7 +50,7 @@ while (Date.now() - t0 < 400000) {
     if (await T.$('[data-a=sub]')) await any('[data-a=sub]'); else await any('[data-a=pick]:not(.on)');
   }
   else if (a === 'verdict') await T.click(`[data-a=verdict][data-y="${Math.random() < .8 ? 1 : 0}"]`);
-  else if (['bl', 'cp', 'hk', 'told', 'amulet', 'psPush'].includes(a)) await any(`[data-a=${a}]`);
+  else if (['load', 'cp', 'hk', 'told', 'amulet', 'psPush'].includes(a)) await any(`[data-a=${a}]`);
   else if (a === 'eyeN') { await T.waitForTimeout(150); await T.click('[data-a=eyeN]').catch(() => {}); }
   else if (a === 'develop') { await T.waitForTimeout(250); await T.click(await T.$('.acts [data-a=develop]') ? '.acts [data-a=develop]' : '.sh'); } // 要真的點得到
   else if (a !== 'wait') { if (await T.$('.cam .dev')) await T.waitForTimeout(D ? 1500 : 300); if (a === 'next' && await T.$('.cam .dev')) { count.自動往下 = (count.自動往下 ?? 0) + 1; await T.waitForFunction(() => !document.querySelector('.cam'), null, { timeout: 7000 }).catch(() => errs.push('沒有自動翻到結果')); } else await any(`[data-a=${a}]`); }
