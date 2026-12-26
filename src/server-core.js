@@ -12,4 +12,4 @@ export async function roomApi(room, op, b) {
   } catch (e) { if (e instanceof RuleError) return json({ error: e.message }, 400); console.error(e); return json({ error: '伺服器出錯，再試一次' }, 500); }
 }
 export async function readBody(req) { const t = await req.text(); if (t.length > 20000) throw new Error('big'); const b = JSON.parse(t || '{}'); return b && typeof b === 'object' ? b : {}; }
-export const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' };
+export const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN' };

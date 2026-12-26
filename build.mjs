@@ -9,5 +9,11 @@ const page = boot => `<!DOCTYPE html>
 fs.rmSync('dist', { recursive: true, force: true });
 const put = (dir, files) => { fs.mkdirSync(dir, { recursive: true }); files.forEach(f => fs.copyFileSync('src/' + f, `${dir}/${f}`)); };
 const pub = 'dist/online/public';
-put(pub, ['style.css', 'ui.js', 'config.js', 'stories.js', 'boot-net.js', 'qr.js']); fs.writeFileSync(pub + '/index.html', page('boot-net.js')); fs.cpSync('img', pub + '/img', { recursive: true });
+put(pub, ['style.css', 'ui.js', 'config.js', 'stories.js', 'net.js', 'boot-net.js', 'boot-frame.js', 'qr.js', 'test.js', 'test.css']); fs.writeFileSync(pub + '/index.html', page('boot-net.js')); fs.writeFileSync(pub + '/test-frame.html', page('boot-frame.js'));
+// 測試頁：獨立網址 /test，正式頁沒有連過來
+fs.writeFileSync(pub + '/test.html', `<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>鬼影實錄 測試頁</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><link rel="stylesheet" href="test.css"></head>
+<body><header><div class="bar"><strong>測試用</strong><button type="button" id="auto">幫我按一步</button><button type="button" id="menu">跳到</button></div><nav id="tabs" aria-label="看哪個畫面"></nav><p id="note">正在開桌</p></header>
+<main id="stage"></main><div id="panel" hidden><div><button type="button" id="back">關閉</button><h2>跳到哪裡</h2><div id="jumps"></div><p>每次都會重新開一局。</p><h2>幾個人</h2><div id="sizes"></div><p>想用自己的手機一起試，選 9 人以下，回到開桌畫面掃 QR 碼，會自動換掉一位假玩家。</p></div></div><div id="fast" hidden>快轉中</div><div id="msg" role="status"></div><script type="module" src="test.js"></script></body></html>`);
+ fs.cpSync('img', pub + '/img', { recursive: true });
 put('dist/online', ['config.js', 'engine.js', 'room.js', 'server-core.js', 'worker.js']); fs.copyFileSync('src/node.js', 'dist/online/server.mjs'); fs.writeFileSync('dist/online/package.json', '{"type":"module","private":true}');

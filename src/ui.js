@@ -3,7 +3,8 @@ import { ROLES, CARDS, PLACES, TABLE, EYE_MS } from './config.js';
 import { STORIES } from './stories.js';
 export function startUI(api, img) {
   const $ = q => document.querySelector(q), app = $('#app'), h = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const store = { get(k) { try { return localStorage.getItem('gysl-' + k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('gysl-' + k) : localStorage.setItem('gysl-' + k, v); } catch {} } };
+  const box = api.store ?? { getItem: k => localStorage.getItem(k), setItem: (k, x) => localStorage.setItem(k, x), removeItem: k => localStorage.removeItem(k) };
+  const store = { get(k) { try { return box.getItem('gysl-' + k); } catch { return null; } }, set(k, v) { try { v == null ? box.removeItem('gysl-' + k) : box.setItem('gysl-' + k, v); } catch {} } };
   let v = null, code = null, token = null, ui = {}, key = '', last = '', busy = false, turn = false, run = 0, off = false;
   const opt = { sound: store.get('sound') !== '0', scare: store.get('scare') !== '0' };
   const nm = id => h(v.players.find(p => p.id === id)?.name ?? '？'), list = ids => ids.map(nm).join('、');
@@ -51,7 +52,7 @@ export function startUI(api, img) {
 ${inv ? `<input type="hidden" id="code" value="${inv}">${btn('join', `加入 ${inv} 房`)}` : `<div class="row"><input type="text" id="code" inputmode="numeric" maxlength="5" placeholder="5 位數房號" aria-label="房號" autocomplete="off" value="${inv}"><button type="button" class="btn fix" style="width:auto" data-a="join">加入</button></div>${btn('create', '開新房間', { cls: 'b2' })}${btn('table', '用平板開桌', { cls: 'b2 tb' })}`}</form><button type="button" class="tx" data-a="how" style="margin-top:8px">怎麼玩</button>${err ? `<p class="rt" style="margin-top:12px">${h(err)}</p>` : ''}</div>`;
     last = '';
   }
-  const link = () => `${location.origin}${location.pathname}#${code}`;
+  const link = () => api.link?.(code) ?? `${location.origin}${location.pathname}#${code}`;
   function lobby() {
     const n = v.n, H = isHost(), k = Math.max(5, n), c = TABLE[k], L = Object.keys(ROLES).filter(r => ROLES[r].camp === 'L'), D = Object.keys(ROLES).filter(r => ROLES[r].camp === 'D'), bal = v.roles.reduce((a, r) => a + ROLES[r].bal, 0), R = v.rules, pol = R.mode === 'polaroid';
     const chips = l => `<div class="rl">${l.map(r => `<button type="button" class="${v.roles.includes(r) ? 'on' : ''} ${ROLES[r].camp}" data-a="role" data-r="${r}" aria-pressed="${v.roles.includes(r)}"><img src="${img('a' + r)}" alt="" loading="lazy">${ROLES[r].name}</button>`).join('')}</div>`;
@@ -423,4 +424,5 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換�
   let saved = null; try { saved = JSON.parse(store.get('seat')); } catch {}
   const inv = (location.hash.match(/^#(\d{5})$/) || [])[1];
   if (saved?.token && (!inv || inv === saved.code)) { code = saved.code; token = saved.token; app.innerHTML = '<main><p>回到房間中</p></main>'; loop(); } else home();
+  return { hello };
 }
