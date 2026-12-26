@@ -25,13 +25,15 @@ const attempt = async (s, ...as) => { for (const a of as) try { await api.act(co
 async function phones(wait, ghost) { // ghost：快轉時指定要不要出靈異
   const d = v.d ?? {}, free = s => s && s !== seats[open], ph = v.phase, key = [v.game, v.round, ph, d.step].join();
   const todo = seats.filter(free).filter(s => ph === 'night' ? !d.ready.includes(s.id) : ph === 'shoot' ? d.slots.includes(s.id) && !d.done.includes(s.id) : ph === 'escape' ? !d.done.includes(s.id) : ph === 'charm' && d.step === 'push' ? d.target === s.id : false);
-  for (const s of mix(todo)) {
+  const one = async s => {
     if (wait) await sleep(wait * (.5 + Math.random())); if (s === seats[open] || [v.game, v.round, v.phase, v.d?.step].join() !== key) return;
     if (ph === 'night') await attempt(s, { type: 'ready' });
     if (ph === 'shoot') { const k = d.slots.filter(i => i === s.id).length, g = ghost ?? Math.random() < .6, f = x => ({ type: 'shoot', ghost: Array(k).fill(x) }); await attempt(s, f(g), f(!g)); }
     if (ph === 'escape') await attempt(s, { type: 'dark', p: pick(v.team) });
     if (ph === 'charm') { const y = Math.random() < .5; await attempt(s, { type: 'charmPush', dead: y }, { type: 'charmPush', dead: !y }); }
-  }
+  };
+  if (!wait) await Promise.all(todo.map(one)); else for (const s of mix(todo)) await one(s);
+  return todo.length;
 }
 /* ---------- 平板上的一步 ---------- */
 async function step(ghost) {
@@ -62,11 +64,12 @@ async function jump(to) {
     if (v.phase === 'end') await tab({ type: 'again' }); else if (v.phase !== 'lobby') await tab({ type: 'abort' });
     await fill(); await tab({ type: 'rules', rules: { eyes: to === 'eyes' || to === 'lobby', mode: 'polaroid', possess: true } });
     if (to !== 'lobby') {
-      const ghost = to === 'escaped' ? true : to === 'hunt' || to === 'end' ? false : undefined; await tab({ type: 'start' });
+      const ghost = to === 'escaped' ? true : to === 'hunt' || to === 'end' ? false : undefined; v = await tab({ type: 'start' });
       await Promise.all(seats.map(async s => { s.camp = null; s.pin = false; try { s.camp = (await api.peek(code, s.token, PIN)).self.camp; s.pin = true; } catch {} }));
       for (let i = 0; i < 400; i++) {
-        v = await poll(table); if (v.phase === to || v.phase === 'end') break; const q = v.seq; await phones(0, ghost); v = await poll(table); if (v.phase === to) break; if (v.seq === q) await step(ghost);
-        if ((v = await poll(table)).seq === q) { toast('在等真的手機按'); await sleep(700); }
+        if (v.phase === to || v.phase === 'end') break; const q = v.seq;
+        v = await phones(0, ghost) ? await poll(table) : await step(ghost) ?? await poll(table);
+        if (v.seq === q) { toast('在等真的手機按'); await sleep(700); v = await poll(table); }
       }
       if (v.phase !== to) toast('這次沒走到，再按一次');
     }
