@@ -44,7 +44,7 @@ export function startUI(api, img) {
   /* ---------- 首頁與大廳 ---------- */
   function home(err) {
     v = null; document.body.classList.remove('dark'); const inv = (location.hash.match(/^#(\d{5})$/) || [])[1] ?? '';
-    app.innerHTML = `<div class="home"><img src="${img('hotel')}" alt="夜裡的玫瑰酒店，招牌只剩鬼店兩個字亮著"><h1>鬼影實錄</h1><p>照片洗出來，總是多了一個人。</p>
+    app.innerHTML = `<div class="home"><img src="${img('hotel.webp')}" alt="夜裡的玫瑰酒店，招牌只剩鬼店兩個字亮著"><h1>鬼影實錄</h1><p>照片洗出來，總是多了一個人。</p>
 <form id="f"><input type="text" id="name" maxlength="8" placeholder="你的名字" aria-label="你的名字" autocomplete="off" value="${h(store.get('name') ?? '')}">
 ${api.solo ? `<div><p class="dim sm" style="margin-bottom:8px">單人體驗：其他人都由電腦扮演。選總人數：</p><div class="pick" id="cnt">${[5, 6, 7, 8, 9, 10].map(n => `<button type="button" data-a="cnt" data-n="${n}" class="${n === (ui.cnt ?? 7) ? 'on' : ''}">${n}</button>`).join('')}</div></div>${btn('solo', '進入玫瑰酒店')}`
         : `<div class="row"><input type="text" id="code" inputmode="numeric" maxlength="5" placeholder="5 位數房號" aria-label="房號" autocomplete="off" value="${inv}"><button type="button" class="btn fix" style="width:auto" data-a="join">加入</button></div>${btn('create', '開新房間', { cls: 'b2' })}`}</form><button type="button" class="tx" data-a="how" style="margin-top:8px">怎麼玩</button>${err ? `<p class="rt" style="margin-top:12px">${h(err)}</p>` : ''}</div>`;
