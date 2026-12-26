@@ -2,7 +2,7 @@
 // 秘密只存在 state；玩家只會拿到 view(state, id) 算出來的那一份。
 import { TABLE, DEFAULT_ROLES, DEFAULT_RULES, STAR_ROUND, STAR_FROM, AMULET_ROUNDS, MAX_REJECT, WIN, CHARM_ROUNDS, CHARMS, PLACES, ROLES, eyeSteps, EYE_MS } from './config.js';
 
-// 平板開桌時，平板自己的代號。它是房主，不是玩家，看不到任何秘密
+// 數位實體版：桌上那台裝置自己的代號。它是房主，不是玩家，看不到任何秘密
 export const TABLET = '@table';
 export class RuleError extends Error {}
 const need = (ok, msg) => { if (!ok) throw new RuleError(msg); };
@@ -132,6 +132,11 @@ function finishShot(s, voided, saved = false) {
   h.ghosts = ghosts; s.history.push(h); say(s, 'shot', { result: h.result, ghosts });
   go(s, 'result', {});
 }
+// 看完結果接著去哪裡。照公開的結果就能推得，用來寫在按鈕上
+function upNext(s) {
+  const h = s.history.at(-1), k = x => s.results.filter(y => y === x).length; if (h.result === 'void') return 'team'; if (k('ghost') >= WIN) return 'end'; if (k('normal') >= WIN) return 'hunt'; if (charmNow(s)) return 'charm';
+  return h.result === 'ghost' && possessOn(s) && !(s.possessed && s.rules.possessLong) ? 'escape' : 'team';
+}
 function afterResult(s) {
   const h = s.history.at(-1);
   if (h.result === 'void') { s.leader = nextOf(s, s.leader); s.reject = 0; return newTeam(s); }
@@ -194,7 +199,7 @@ const PLAY = {
     need(t.length === size, `要選 ${size} 個人`); if (wantSub) need(t.includes(a.sub), '你不上車，要指定一名隊員替你放照片');
     const team = s.players.filter(p => t.includes(p.id)).map(p => p.id), sub = wantSub ? a.sub : null;
     if (s.reject >= MAX_REJECT) { s.lastVotes = null; say(s, 'forced', { p: me.id }); return depart(s, team, sub); }
-    go(s, 'vote', { team, sub, votes: {} });
+    go(s, 'vote', { team, sub, votes: {} }); if (typeof a.pass === 'boolean') HOST.verdict(s, a); // 桌上那台：現場表決完，名單和結果一次送出
   },
   vote(s, me, a) {
     need(s.phase === 'vote' && !s.table, '現在不能投票'); need(typeof a.yes === 'boolean', '請選出發或反對'); s.d.votes[me.id] = a.yes;
@@ -273,7 +278,7 @@ const PLAY = {
     s.feedback = s.feedback.filter(x => x.id !== me.id); s.feedback.push({ id: me.id, ...f });
   },
 };
-// 平板版：現場用實體投票卡表決，平板只記有沒有過。pass 是 null 就回去改名單
+// 數位實體版：現場用實體投票卡表決，桌上那台只記有沒有過。pass 是 null 就回去改名單
 HOST.verdict = (s, a) => {
   need(s.table && s.phase === 'vote', '現在不能表決'); const { team, sub } = s.d; if (a.pass === null) return newTeam(s); need(typeof a.pass === 'boolean', '請選一個');
   say(s, 'verdict', { leader: s.leader, team, pass: a.pass }); s.lastVotes = null; if (a.pass) return depart(s, team, sub);
@@ -282,10 +287,10 @@ HOST.verdict = (s, a) => {
 HOST.seat = (s, a) => { // 照現場座位交換兩個人的號碼
   need(s.phase === 'lobby', '遊戲進行中不能換位置'); const i = s.players.findIndex(p => p.id === a.p), j = s.players.findIndex(p => p.id === a.q); need(i >= 0 && j >= 0, '請選兩個人'); [s.players[i], s.players[j]] = [s.players[j], s.players[i]];
 };
-// 只用一台平板：座位都由平板開，大家輪流傳著看。切換時座位重來
-HOST.one = (s, a) => { need(s.phase === 'lobby', '遊戲進行中不能換'); need(s.table, '要先用平板開桌'); need(typeof a.on === 'boolean', '請選一個'); if (!!s.one === a.on) return; s.one = a.on; s.players = []; };
+// 只用一台：座位都由那台裝置開，大家輪流傳著看。切換時座位重來
+HOST.one = (s, a) => { need(s.phase === 'lobby', '遊戲進行中不能換'); need(s.table, '要先開數位實體版'); need(typeof a.on === 'boolean', '請選一個'); if (!!s.one === a.on) return; s.one = a.on; s.players = []; };
 HOST.name = (s, a) => { need(s.phase === 'lobby' && s.one, '現在不能改名字'); const p = P(s, a.p), x = cleanName(a.name); need(p && x, '請輸入名字'); need(!s.players.some(q => q !== p && q.name === x), '這個名字有人用了，換一個'); p.name = x; };
-// 平板代替誰操作：公開的動作由平板按，要保密的動作一律在自己的手機
+// 桌上那台代替誰操作：公開的動作由它按，要保密的動作一律在自己的手機
 const hunter = s => s.players.find(p => p.role === '19');
 const FOR = { eyes: s => s.players[0], team: s => P(s, s.leader), block: s => P(s, s.leader), develop: s => P(s, s.leader), amulet: s => P(s, s.leader), next: s => P(s, s.leader), charm: s => P(s, charmUser(s)), charmSay: s => P(s, charmUser(s)), hunt: hunter };
 const steps = s => eyeSteps(rolesFor(s, s.players.length), s.players.findIndex(p => p.id === s.firstLeader) + 1, s.one);
@@ -312,7 +317,7 @@ export function act(s, id, a) {
   const tab = id === TABLET && s.table, me = tab ? Object.hasOwn(FOR, a.type) && s.phase !== 'lobby' && s.phase !== 'end' ? FOR[a.type](s) : null : P(s, id); need(me || (tab && Object.hasOwn(HOST, a.type)), tab ? '這一步要在自己的手機上按' : '你不在這個房間');
   if (Object.hasOwn(HOST, a.type)) { need(s.host === id, '只有房主能這樣做'); HOST[a.type](s, a); }
   else if (a.type === 'leave') { need(s.phase === 'lobby', '遊戲進行中不能離開'); s.players = s.players.filter(p => p.id !== id); if (s.host === id) s.host = s.players[0]?.id ?? null; }
-  else if (Object.hasOwn(PLAY, a.type)) PLAY[a.type](s, me, a); else need(false, '不認得這個動作');
+  else if (Object.hasOwn(PLAY, a.type)) PLAY[a.type](s, me, tab ? a : { ...a, pass: undefined }); else need(false, '不認得這個動作');
   s.seq++;
 }
 
@@ -341,6 +346,8 @@ export function view(s, id) {
   if (s.phase === 'develop' || s.phase === 'amulet') v.d = { shown: d.shown.map(c => c.special ?? (c.ghost ? 'g' : 'n')), total: d.total, keptBy: d.keptBy, full: !!d.full, stop: !!d.stop };
   if (s.phase === 'charm') v.d = { step: d.step, target: d.target, save: !!s.possessed, targets: charmTargets(s), ...(id === charmUser(s) ? { answer: d.answer } : {}), ...(id === d.target ? { truth: me.role === '05' ? true : isDead(me), liar: !!ROLES[me.role].liar } : {}) };
   if (s.phase === 'escape') { const aw = awake(s).some(p => p.id === id); v.d = { done: Object.keys(d.picks), mine: d.picks[id], awake: aw, ...(aw ? { mates: awake(s).filter(p => p.id in d.picks).map(p => [p.id, d.picks[p.id]]) } : {}) }; }
+  if (s.phase === 'result') v.d = { to: upNext(s) };
+  if (s.phase === 'shoot') v.cards = !blocked(s) && s.players.some(p => ROLES[p.role].card && !s.used[ROLES[p.role].card]); // 還有沒有人可能放專屬卡：全桌都知道哪幾張用過了
   if (s.phase === 'escaped') v.d = d;
   if (s.phase === 'hunt') v.d = { hunter: hunter(s).id };
   if (over) Object.assign(v, { winner: s.winner, how: s.how, hunted: s.hunted, charmTruth: s.charmTruth, haunted: s.haunted ?? [], fed: s.feedback.some(f => f.id === id), fedCount: s.feedback.length, feedback: id === s.host ? s.feedback.map(({ id: _, ...f }) => f) : undefined, times: id === s.host ? s.times : undefined, suspects: s.suspects });

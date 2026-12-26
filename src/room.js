@@ -15,7 +15,7 @@ export class Room {
   tx(fn) { const back = structuredClone(this.s); try { fn(); } catch (e) { this.s = back; throw e; } this.commit(); }
   join(name, table, by) {
     if (table && !this.s.host && !this.s.players.length) { const token = crypto.randomUUID() + crypto.randomUUID(); this.tx(() => { Object.assign(this.s, { table: true, host: TABLET }); this.s.seq++; }); this.tokens[token] = TABLET; this.save(this.dump()); return { token }; }
-    if (this.s.one && this.who(by) !== TABLET) throw new RuleError('這一桌只用平板玩，不用加入');
+    if (this.s.one && this.who(by) !== TABLET) throw new RuleError('這一桌只用一台裝置玩，不用加入');
     const id = crypto.randomUUID().slice(0, 13), token = crypto.randomUUID() + crypto.randomUUID();
     this.tx(() => { addPlayer(this.s, id, name); this.s.seq++; });
     const live = new Set([TABLET, ...this.s.players.map(p => p.id)]); for (const t in this.tokens) if (!live.has(this.tokens[t])) delete this.tokens[t]; for (const p in this.pins) if (!live.has(p)) delete this.pins[p];
@@ -26,7 +26,7 @@ export class Room {
     this.tx(() => act(this.s, id, a ?? {}));
   }
   view(token) { const id = this.who(token); return id && (id === TABLET || this.s.players.some(p => p.id === id)) ? this.safe(view(this.s, id), id) : { gone: true }; }
-  safe(v, id) { delete v.self; if (v.d && v.phase !== 'end') { v.d = { ...v.d }; HIDE.forEach(k => delete v.d[k]); } v.pin = !!this.pins[id]; v.master = !!this.master; return v; }
+  safe(v, id) { delete v.self; if (v.d && v.phase !== 'end') { v.d = { ...v.d }; HIDE.forEach(k => delete v.d[k]); } v.pin = !!this.pins[id]; v.master = !!this.master; if (id === TABLET) v.pins = Object.keys(this.pins); return v; }
   // 看身分牌：第一次設 4 位數密碼，之後每次都要輸入。萬用碼只存在伺服器設定裡；連續輸錯會鎖住，越錯越久
   peek(token, pin, next) {
     const id = this.who(token), raw = id && this.s.players.some(p => p.id === id) ? view(this.s, id) : null; if (!raw?.self) throw new RuleError('現在沒有身分牌可以看');

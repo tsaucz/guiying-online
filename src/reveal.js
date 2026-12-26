@@ -3,6 +3,7 @@
 const L = 3.6;                                   // 等待音效的全長（秒），結尾對齊揭曉
 const LAMP = [.8, 1.5, 2.1, 2.6, 3.0];           // 長廊的燈在音效裡熄掉的時間
 const WAIT = [2.4, 3.2, 2.0, 2.8, 3.5];          // 每張等多久，只看第幾場第幾張，跟照片內容無關
+export const pace = (round, n) => (round >= 2 ? .78 : 1) * (n > 1 ? .72 : 1); // 後面幾場、同一場的第二張起，等短一點
 // face：臉在整張照片裡的位置和寬度；box：去背圖在照片裡的範圍；k：撲到眼前時臉佔畫面短邊多少；at：臉停在畫面哪裡；cut：圖被切掉、要貼齊螢幕邊緣的那幾邊；near：第二張靈異照片湊近看的地方
 export const SCENES = {
   lobby: { face: [.83, .455, .22], k: .66, at: [.6, .42], cut: 'rb', far: [.62, .5], near: [.1, .51, 4.2] },
@@ -26,7 +27,7 @@ export function makeReveal({ img, opt, audio, vibrate }) {
   }
   function stop() { if (!now) return; const x = now; now = null; x.timers.forEach(clearTimeout); x.snds.forEach(s => s?.stop(.15)); x.el.remove(); x.done?.(); }
   // card：g 靈異、n 正常、其他是專屬卡；nth：這一場第幾張靈異；seed：第幾場第幾張；delay：先看照片從相機出來多久
-  function play({ k, card, nth = 1, seed = 0, delay = 0, place, done, wait = WAIT[Math.abs(seed) % WAIT.length] }) {
+  function play({ k, card, nth = 1, seed = 0, delay = 0, place, done, quick = 1, wait = Math.max(1.4, WAIT[Math.abs(seed) % WAIT.length] * quick) }) {
     stop(); if (!opt.scare) return done?.();
     const el = document.createElement('div'), W = innerWidth, H = innerHeight, S = Math.max(W, H), M = Math.min(W, H), C = SCENES[k], B = BOXES[k], still = calmer(), me = now = { el, timers: [], snds: [], done }, live = () => now === me;
     el.className = 'rvl'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '照片正在顯影');
@@ -36,7 +37,7 @@ export function makeReveal({ img, opt, audio, vibrate }) {
     // 讓照片裡的某一點對到畫面的某一點，並且不露出邊
     const look = ([x, y], z, [tx, ty] = [.5, .5]) => { const lim = (v, d, s) => Math.min(-0, Math.max(d - s, v)), l = lim(tx * W - x * S * z, W, S * z), t = lim(ty * H - y * S * z, H, S * z); return `translate(${l - (W - S) / 2}px,${t - (H - S) / 2}px) scale(${z})`; };
     const T0 = delay, T = delay + wait, far = C.far; st.style.transformOrigin = '0 0'; const dim = (...a) => a.map(o => ({ opacity: o }));
-    an(el, dim(0, 1), .4, { delay: T0 * 1000, fill: 'both' }); at(T0, () => hear(`b_${k}`, { skip: Math.max(0, L - wait) }));
+    an(el, dim(0, 1), wait < .5 || !delay ? 0 : .4, { delay: T0 * 1000, fill: 'both' }); at(T0, () => hear(`b_${k}`, { skip: Math.max(0, L - wait) }));
     /* ---- 等待：只用空的場景 ---- */
     const back = s => Math.max(T0, T - s); // 揭曉前 s 秒
     if (k === 'room') an(st, [{ transform: look([.5, 1], 1.5, [.5, 1]) }, { transform: look([.5, 1], 1.5, [.5, 1]), offset: .15 }, { transform: look([.5, .06], 1.5, [.5, 0]) }], wait, { delay: T0 * 1000, fill: 'both' });
@@ -45,8 +46,10 @@ export function makeReveal({ img, opt, audio, vibrate }) {
     else an(dk, dim(.25, .45, .3, .62), wait, { delay: T0 * 1000, fill: 'both' });
     if (k === 'banquet') at(back(.85), () => { dk.getAnimations().forEach(a => a.cancel()); dk.style.opacity = .84; });
     const end = (t, s = .5) => { at(t, () => an(el, dim(1, 0), s)); at(t + s, stop); }, skip = t => at(t, () => { el.onclick = stop; });
+    // 等不及就點一下，直接揭曉。每張照片都能跳，看不出結果
+    at(T0 + .7, () => { if (wait > .8) el.onclick = () => { me.done = null; play({ k, card, nth, seed, place, done, wait: .3, delay: 0 }); }; }); at(T, () => { el.onclick = null; });
     /* ---- 沒事 ---- */
-    if (card !== 'g') { at(T, () => { hear('calm'); an(dk, dim(0), .35); dk.style.background = ''; }); el.onclick = null; return end(T + .55, .55); }
+    if (card !== 'g') { at(T, () => { hear('calm'); an(dk, dim(0), .35); dk.style.background = ''; }); return end(T + .45, .45); }
     /* ---- 同一場的第二張：燈暗，湊到耳邊 ---- */
     const show = t => { at(t, () => { dk.getAnimations().forEach(a => a.cancel()); dk.style.cssText = 'opacity:0'; c.style.opacity = 0; q('.g').style.opacity = 1; st.getAnimations().forEach(a => a.cancel()); an(st, [{ transform: look(C.face, 1) }, { transform: look(C.face, 1.09) }], 2.6, { easing: 'linear' }); el.classList.add('cap'); an(el.querySelector('.cp'), dim(0, 1), .3); }); };
     if (still) { at(T, () => { hear(`h_${k}`, { vol: .6 }); }); show(T); skip(T + .8); return end(T + 2.6); }
