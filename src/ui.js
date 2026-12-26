@@ -405,6 +405,8 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換�
   }
   // 畫好以後，輪到要輸入密碼的人就直接打開鍵盤
   function handPad() {
+    if (pad?.hand && (!ONE() || v.phase === 'lobby' || back || pw || !ps || ps.id !== pad.id || ps.step !== 'hand' || ps.r)) close(); // 已經輪不到他了，鍵盤要收起來
+    if (v.phase === 'lobby') return;
     if (!ONE() || back || pw || !ps || ps.step !== 'hand' || ps.r || ps.pad || pad || $('.scare')) return; ps.pad = true; const o = ps;
     openHand(o);
   }
