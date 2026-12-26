@@ -13,3 +13,4 @@ const s=JSON.stringify(r.view(h));ok(!/"(self|camp|notes|ghostRule|truth|awake)"
 for(let i=0;i<5;i++)t(()=>r.peek(h,'0000'));ok(t(()=>r.peek(h,'3333')).includes('秒'),'鎖住');ok(!JSON.stringify(r.view(h)).includes('3333'),'密碼外洩');const r2=new Room(structuredClone(r.dump()));ok(t(()=>r2.peek(h,'9999999'))!=='沒擋'&&r2.view(h).pin,'重啟後還在');console.log('密碼 ok')}
 
 {const r=new Room(),[h]=fill(r,5);if(t(()=>r.act(h,{type:'addBot'}))==='沒擋')throw Error('不能有電腦玩家')}
+{const r=new Room({master:'7391'}),[h]=fill(r,5);r.act(h,{type:'start'});r.peek(h,'1111');if(!r.peek(h,'7391').self||t(()=>r.peek(h,'7392'))==='沒擋')throw Error('4 位數萬用碼')}

@@ -6,7 +6,7 @@ const TRIES = 5, WAIT = 60000;
 const HIDE = ['ghostRule', 'special', 'truth', 'liar', 'answer', 'awake', 'mates'];
 export class Room {
   constructor({ state, tokens, pins, master, save = () => {} } = {}) {
-    this.s = state ? upgrade(state) : createGame(); this.tokens = tokens ?? {}; this.pins = pins ?? {}; this.master = /^\d{6,12}$/.test(master ?? '') ? master : null; this.save = save; this.waiters = new Set(); this.touched = Date.now();
+    this.s = state ? upgrade(state) : createGame(); this.tokens = tokens ?? {}; this.pins = pins ?? {}; this.master = /^\d{4,12}$/.test(master ?? '') ? master : null; this.save = save; this.waiters = new Set(); this.touched = Date.now();
   }
   dump() { return { state: this.s, tokens: this.tokens, pins: this.pins }; }
   who(token) { return typeof token === 'string' && Object.hasOwn(this.tokens, token) ? this.tokens[token] : null; }
