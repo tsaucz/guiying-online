@@ -1,5 +1,5 @@
 // 引擎測試：各人數、各種開關跑完整局，同時檢查 view 不外洩
-import {createGame,addPlayer,act,view,sizesFor} from './src/engine.js';import {decide} from './src/bot.js';import {ROLES,DEFAULT_ROLES} from './src/config.js';
+import {createGame,addPlayer,act,view,sizesFor} from './src/engine.js';import {decide} from './autoplay.js';import {ROLES,DEFAULT_ROLES} from './src/config.js';
 const L=['07','01','02','03','04','05','06','08'],D=['19','13','20','21','22','23','25','26'];
 let games=0,stat={},ph={},leaks=0,voids=0,am=0,cu=0,cs=0;
 const sh=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
@@ -12,7 +12,7 @@ for(let n=5;n<=10;n++)for(let k=0;k<+(process.argv[2]||150);k++){
  if(k%4==1)act(s,host,{type:'rules',rules:{keep:['always','none'][k%8==1?1:0],leaderMust:k%8==1}});
  if(variant==3)act(s,host,{type:'rules',rules:{guard:['star','none'][k%2]}});
  if(variant){const l=['07',...sh([...L.slice(1),...(n>=7&&![1,2].includes(variant)?['30','30x']:[])]).filter(r=>r!=='30x')].slice(0,TABLE[n].live),d=['19',...sh(D.slice(1))].slice(0,TABLE[n].dead);act(s,host,{type:'roles',n,list:[...l,...d]});}
- act(s,host,{type:'start'});let g=0;
+ s.rules.eyes=false;act(s,host,{type:'start'});let g=0;
  while(s.phase!='end'){if(++g>2000)throw Error('stuck '+s.phase);ph[s.phase]=(ph[s.phase]||0)+1;let moved=false;
   for(const p of sh(s.players)){const v=view(s,p.id);
    // 外洩檢查：別人的角色、未公開照片

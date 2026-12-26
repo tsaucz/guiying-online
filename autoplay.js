@@ -1,5 +1,5 @@
-// 電腦玩家。只看 view() 給它的資料，跟真人看到的一樣，不偷看。
-import { ROLES } from './config.js';
+// 只給自動測試用的試跑程式，不會放進遊戲。只看 view() 給它的資料，跟真人看到的一樣，不偷看。
+import { ROLES } from './src/config.js';
 const R = Math.random, pick = a => a[Math.floor(R() * a.length)];
 export function decide(v) {
   const me = v.me, d = v.d ?? {}, ids = v.players.map(p => p.id), dead = v.self?.camp === 'D';

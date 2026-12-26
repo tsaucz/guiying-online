@@ -1,7 +1,9 @@
 // 遊戲規則引擎。純函式庫：不碰網路、不碰畫面。
 // 秘密只存在 state；玩家只會拿到 view(state, id) 算出來的那一份。
-import { TABLE, DEFAULT_ROLES, DEFAULT_RULES, STAR_ROUND, STAR_FROM, AMULET_ROUNDS, MAX_REJECT, WIN, CHARM_ROUNDS, CHARMS, PLACES, ROLES } from './config.js';
+import { TABLE, DEFAULT_ROLES, DEFAULT_RULES, STAR_ROUND, STAR_FROM, AMULET_ROUNDS, MAX_REJECT, WIN, CHARM_ROUNDS, CHARMS, PLACES, ROLES, eyeSteps, EYE_MS } from './config.js';
 
+// 平板開桌時，平板自己的代號。它是房主，不是玩家，看不到任何秘密
+export const TABLET = '@table';
 export class RuleError extends Error {}
 const need = (ok, msg) => { if (!ok) throw new RuleError(msg); };
 const rnd = n => { // 不偏的安全亂數
@@ -46,19 +48,19 @@ export function rolesProblem(list, n, rules = DEFAULT_RULES) {
   return '';
 }
 
-export function addPlayer(s, id, name, bot = false) {
+export function addPlayer(s, id, name) {
   name = cleanName(name); need(name, '請輸入名字');
   const open = s.players.find(p => p.open && p.name === name);
   if (open) { // 認領房主放開的座位（換手機時用）
-    const old = open.id; open.open = false; open.bot = false;
+    const old = open.id; open.open = false;
     renameId(s, old, id); say(s, 'claimed', { p: id });
     return;
   }
   need(s.phase === 'lobby', '這一局已經開始了。如果你換了手機，請房主放開你的座位，再用一樣的名字加入');
   need(s.players.length < 10, '房間滿了，最多 10 人');
   need(!s.players.some(p => p.name === name), '這個名字有人用了，換一個');
-  s.players.push({ id, name, bot });
-  if (!s.host && !bot) s.host = id;
+  s.players.push({ id, name });
+  if (!s.host) s.host = id;
 }
 function renameId(s, from, to) {
   // id 是亂數長字串，整份狀態一起換掉
@@ -68,7 +70,7 @@ function renameId(s, from, to) {
 
 function start(s) {
   const n = s.players.length, list = rolesFor(s, n), bad = rolesProblem(list, n, s.rules); need(!bad, bad);
-  s.players = s.players.map(p => ({ id: p.id, name: p.name, bot: p.bot, open: p.open }));
+  s.players = s.players.map(p => ({ id: p.id, name: p.name }));
   const deal = shuffle(list); s.players.forEach((p, i) => { p.role = deal[i]; });
   Object.assign(s, { game: s.game + 1, round: 0, reject: 0, results: [], log: [], times: [], history: [], used: {}, amuletUsed: false, blackout: null, possessed: null, winner: null, feedback: [], suspects: [], charmTruth: [], haunted: [], leader: s.players[rnd(n)].id });
   s.firstLeader = s.leader;
@@ -151,7 +153,7 @@ const HOST = {
     need(s.phase === 'lobby', '遊戲進行中不能改規則');
     const r = a.rules ?? {};
     if (['polaroid', 'digital'].includes(r.mode)) s.rules.mode = r.mode;
-    for (const k of ['possess', 'possessLong', 'charm', 'leaderMust', 'retakeShowsKept', 'min3']) if (typeof r[k] === 'boolean') s.rules[k] = r[k];
+    for (const k of ['eyes', 'possess', 'possessLong', 'charm', 'leaderMust', 'retakeShowsKept', 'min3']) if (typeof r[k] === 'boolean') s.rules[k] = r[k];
     if (['out', 'always', 'none'].includes(r.keep)) s.rules.keep = r.keep;
     if (['amulet', 'star', 'none'].includes(r.guard)) s.rules.guard = r.guard;
   },
@@ -171,14 +173,18 @@ const HOST = {
     s.players = s.players.filter(p => p.id !== a.p);
   },
   start(s) { need(s.phase === 'lobby', '已經開始了'); start(s); },
-  bot(s, a) { const p = P(s, a.p); need(p && p.id !== s.host, '不能換成電腦'); need(s.phase !== 'lobby' && s.phase !== 'end', '現在不需要'); p.bot = true; p.open = true; say(s, 'bot', { p: p.id }); },
-  again(s) { need(s.phase === 'end', '這一局還沒結束'); s.players = s.players.map(p => ({ id: p.id, name: p.name, bot: p.bot })); go(s, 'lobby', {}); },
-  abort(s) { need(s.phase !== 'lobby', '還沒開始'); s.players = s.players.map(p => ({ id: p.id, name: p.name, bot: p.bot })); s.aborted = true; go(s, 'lobby', {}); },
+  open(s, a) { const p = P(s, a.p); need(p && p.id !== s.host, '不能放開這個座位'); need(s.phase !== 'lobby' && s.phase !== 'end', '現在不需要'); p.open = true; say(s, 'open', { p: p.id }); },
+  again(s) { need(s.phase === 'end', '這一局還沒結束'); s.players = s.players.map(p => ({ id: p.id, name: p.name })); go(s, 'lobby', {}); },
+  abort(s) { need(s.phase !== 'lobby', '還沒開始'); s.players = s.players.map(p => ({ id: p.id, name: p.name })); s.aborted = true; go(s, 'lobby', {}); },
 };
 const PLAY = {
   ready(s, me) {
     need(s.phase === 'night', '已經開始了'); if (!s.d.ready.includes(me.id)) s.d.ready.push(me.id);
-    if (s.d.ready.length === s.players.length) newTeam(s);
+    if (s.d.ready.length === s.players.length) s.rules.eyes ? go(s, 'eyes', { i: 0, t: Date.now() }) : newTeam(s);
+  },
+  eyes(s, me, a) { // 默認階段往下一步。每支手機都會送，只有第一個算
+    if (s.phase !== 'eyes' || a.i !== s.d.i) return; const S = steps(s); if (Date.now() - s.d.t < (s.table ? 300 : EYE_MS(S[a.i]) - 400)) return;
+    a.i + 1 < S.length ? go(s, 'eyes', { i: a.i + 1, t: Date.now() }) : newTeam(s);
   },
   team(s, me, a) {
     need(s.phase === 'team', '現在不能組隊'); need(me.id === s.leader, '只有隊長能組隊');
@@ -191,7 +197,7 @@ const PLAY = {
     go(s, 'vote', { team, sub, votes: {} });
   },
   vote(s, me, a) {
-    need(s.phase === 'vote', '現在不能投票'); need(typeof a.yes === 'boolean', '請選出發或反對'); s.d.votes[me.id] = a.yes;
+    need(s.phase === 'vote' && !s.table, '現在不能投票'); need(typeof a.yes === 'boolean', '請選出發或反對'); s.d.votes[me.id] = a.yes;
     if (Object.keys(s.d.votes).length < s.players.length) return;
     const yes = Object.values(s.d.votes).filter(Boolean).length, pass = yes * 2 > s.players.length;
     say(s, 'vote', { leader: s.leader, team: s.d.team, votes: s.d.votes, pass }); s.lastVotes = s.d.votes;
@@ -267,6 +273,25 @@ const PLAY = {
     s.feedback = s.feedback.filter(x => x.id !== me.id); s.feedback.push({ id: me.id, ...f });
   },
 };
+// 平板版：現場用實體投票卡表決，平板只記有沒有過。pass 是 null 就回去改名單
+HOST.verdict = (s, a) => {
+  need(s.table && s.phase === 'vote', '現在不能表決'); const { team, sub } = s.d; if (a.pass === null) return newTeam(s); need(typeof a.pass === 'boolean', '請選一個');
+  say(s, 'verdict', { leader: s.leader, team, pass: a.pass }); s.lastVotes = null; if (a.pass) return depart(s, team, sub);
+  s.reject++; s.leader = nextOf(s, s.leader); newTeam(s);
+};
+HOST.seat = (s, a) => { // 照現場座位交換兩個人的號碼
+  need(s.phase === 'lobby', '遊戲進行中不能換位置'); const i = s.players.findIndex(p => p.id === a.p), j = s.players.findIndex(p => p.id === a.q); need(i >= 0 && j >= 0, '請選兩個人'); [s.players[i], s.players[j]] = [s.players[j], s.players[i]];
+};
+// 平板代替誰操作：公開的動作由平板按，要保密的動作一律在自己的手機
+const hunter = s => s.players.find(p => p.role === '19');
+const FOR = { eyes: s => s.players[0], team: s => P(s, s.leader), block: s => P(s, s.leader), develop: s => P(s, s.leader), amulet: s => P(s, s.leader), next: s => P(s, s.leader), charm: s => P(s, charmUser(s)), charmSay: s => P(s, charmUser(s)), hunt: hunter };
+const steps = s => eyeSteps(rolesFor(s, s.players.length), s.players.findIndex(p => p.id === s.firstLeader) + 1);
+// 默認階段：這一步輪到你睜眼的話，看得到誰
+export function look(s, id) {
+  need(s.phase === 'eyes', '現在不是默認階段'); const me = P(s, id), see = steps(s)[s.d.i].see; need(me, '你不在這個房間');
+  if (!see || !(see === 'D' ? isDead(me) && !ROLES[me.role].lone : me.role === see)) return { mine: false };
+  const n = s.notes[id][0]; return { mine: true, text: n.text, ids: n.ids };
+}
 function charmDone(s, p) { // 用掉一張。7 人以上把使用權交給被查或被救的人
   s.charm.left--; if (s.charm.holder) { s.charm.holder = p; if (!s.charm.held.includes(p)) s.charm.held.push(p); } escape(s);
 }
@@ -274,13 +299,16 @@ function charmDone(s, p) { // 用掉一張。7 人以上把使用權交給被查
 export function upgrade(s) {
   if (s.phase === 'coin') { s.charm = null; escape(s); s.seq++; }
   for (const k of ['possessLong', 'charm', 'keep']) if (!(k in s.rules)) s.rules[k] = k === 'possessLong' ? s.phase === 'lobby' : DEFAULT_RULES[k];
-  s.charmTruth ??= []; return s;
+  s.charmTruth ??= []; s.rules.eyes ??= true;
+  for (const p of s.players) if (p.bot) { p.bot = false; p.open = true; } // 舊房間留下的電腦座位
+  if (s.phase === 'lobby') s.players = s.players.filter(p => !p.open);
+  return s;
 }
 
 export function act(s, id, a) {
-  const me = P(s, id); need(me, '你不在這個房間');
+  const tab = id === TABLET && s.table, me = tab ? Object.hasOwn(FOR, a.type) && s.phase !== 'lobby' && s.phase !== 'end' ? FOR[a.type](s) : null : P(s, id); need(me || (tab && Object.hasOwn(HOST, a.type)), tab ? '這一步要在自己的手機上按' : '你不在這個房間');
   if (Object.hasOwn(HOST, a.type)) { need(s.host === id, '只有房主能這樣做'); HOST[a.type](s, a); }
-  else if (a.type === 'leave') { need(s.phase === 'lobby', '遊戲進行中不能離開'); s.players = s.players.filter(p => p.id !== id); if (s.host === id) s.host = s.players.find(p => !p.bot)?.id ?? null; }
+  else if (a.type === 'leave') { need(s.phase === 'lobby', '遊戲進行中不能離開'); s.players = s.players.filter(p => p.id !== id); if (s.host === id) s.host = s.players[0]?.id ?? null; }
   else if (Object.hasOwn(PLAY, a.type)) PLAY[a.type](s, me, a); else need(false, '不認得這個動作');
   s.seq++;
 }
@@ -289,28 +317,29 @@ export function act(s, id, a) {
 export function view(s, id) {
   const me = P(s, id), n = s.players.length, over = s.phase === 'end', playing = s.phase !== 'lobby';
   const v = {
-    phase: s.phase, seq: s.seq, me: id, host: s.host, game: s.game, rules: s.rules, n,
-    players: s.players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot, open: !!p.open, ...(over ? { role: p.role } : {}) })),
+    phase: s.phase, seq: s.seq, me: id, table: !!s.table, host: s.host, game: s.game, rules: s.rules, n,
+    players: s.players.map(p => ({ id: p.id, name: p.name, open: !!p.open, ...(over ? { role: p.role } : {}) })),
     roles: rolesFor(s, Math.max(5, n)), sizes: sizesFor(s, Math.max(5, n)), rolesProblem: rolesProblem(rolesFor(s, Math.max(5, n)), n, s.rules),
   };
-  if (!playing || !me) return v;
+  if (!playing || (!me && id !== TABLET)) return v;
   Object.assign(v, {
     round: s.round, reject: s.reject, maxReject: MAX_REJECT, leader: s.leader, possessed: s.possessed, results: s.results, need: needOf(s), blackout: blocked(s), blackoutNext: s.blackout === s.round + 1,
     size: teamSize(s), mustLead: mustLead(s), subOn: subOn(s), sub: s.phase === 'team' ? null : ['vote', 'voted'].includes(s.phase) ? s.d.sub : s.sub ?? null, keeping: s.phase !== 'team' && keepOn(s, ['vote', 'voted'].includes(s.phase) ? s.d.sub : s.sub), place: PLACES[s.round], team: s.team ?? [], charm: s.charm ? { ...s.charm, user: charmUser(s) } : null, possessLong: s.rules.possessLong, amulet: amuletOn(s) ? { used: s.amuletUsed } : null, log: s.log,
-    self: { role: me.role, camp: camp(me), notes: s.notes[id], card: ROLES[me.role].card && !s.used[ROLES[me.role].card] ? ROLES[me.role].card : null },
+    self: me && { role: me.role, camp: camp(me), notes: s.rules.eyes && ['night', 'eyes'].includes(s.phase) ? [] : s.notes[id], later: s.rules.eyes && ['night', 'eyes'].includes(s.phase), card: ROLES[me.role].card && !s.used[ROLES[me.role].card] ? ROLES[me.role].card : null },
     history: s.history.map(h => ({ ...h, all: over ? h.all : undefined })),
   });
   const d = s.d;
   if (s.phase === 'night') v.d = { ready: d.ready };
+  if (s.phase === 'eyes') v.d = { i: d.i, steps: steps(s) };
   if (s.phase === 'vote') v.d = { team: d.team, sub: d.sub, voted: Object.keys(d.votes), mine: d.votes[id] };
   if (s.phase === 'voted') v.d = d;
-  if (s.phase === 'shoot') v.d = { slots: d.slots, done: d.done, ghostRule: ghostRule(s, me), special: canSpecial(s, me) };
+  if (s.phase === 'shoot') v.d = { slots: d.slots, done: d.done, ...(me ? { ghostRule: ghostRule(s, me), special: canSpecial(s, me) } : {}) };
   if (s.phase === 'block') v.d = { slots: d.slots };
   if (s.phase === 'develop' || s.phase === 'amulet') v.d = { shown: d.shown.map(c => c.special ?? (c.ghost ? 'g' : 'n')), total: d.total, keptBy: d.keptBy, full: !!d.full, stop: !!d.stop };
   if (s.phase === 'charm') v.d = { step: d.step, target: d.target, save: !!s.possessed, targets: charmTargets(s), ...(id === charmUser(s) ? { answer: d.answer } : {}), ...(id === d.target ? { truth: me.role === '05' ? true : isDead(me), liar: !!ROLES[me.role].liar } : {}) };
   if (s.phase === 'escape') { const aw = awake(s).some(p => p.id === id); v.d = { done: Object.keys(d.picks), mine: d.picks[id], awake: aw, ...(aw ? { mates: awake(s).filter(p => p.id in d.picks).map(p => [p.id, d.picks[p.id]]) } : {}) }; }
   if (s.phase === 'escaped') v.d = d;
-  if (s.phase === 'hunt') v.d = { hunter: s.players.find(p => p.role === '19').id };
+  if (s.phase === 'hunt') v.d = { hunter: hunter(s).id };
   if (over) Object.assign(v, { winner: s.winner, how: s.how, hunted: s.hunted, charmTruth: s.charmTruth, haunted: s.haunted ?? [], fed: s.feedback.some(f => f.id === id), fedCount: s.feedback.length, feedback: id === s.host ? s.feedback.map(({ id: _, ...f }) => f) : undefined, times: id === s.host ? s.times : undefined, suspects: s.suspects });
   return v;
 }

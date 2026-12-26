@@ -15,11 +15,11 @@ export class GameRoom extends DurableObject {
     if (!this.room) return op === 'poll' ? json({ gone: true }) : json({ error: '找不到這個房間，檢查房號' }, 404);
     return roomApi(this.room, op, b);
   }
-  async alarm() { this.room?.stop(); this.room = null; await this.ctx.storage.deleteAll(); }
+  async alarm() { this.room = null; await this.ctx.storage.deleteAll(); }
 }
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url), m = u.pathname.match(/^\/api\/(\d{5})\/(join|act|poll|peek)$/), go = (code, op, body) => env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://room/api/${code}/${op}`, { method: 'POST', body });
+    const u = new URL(req.url), m = u.pathname.match(/^\/api\/(\d{5})\/(join|act|poll|peek|look)$/), go = (code, op, body) => env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://room/api/${code}/${op}`, { method: 'POST', body });
     if (req.method === 'POST' && u.pathname === '/api/create') {
       const body = await req.text();
       for (let i = 0; i < 6; i++) { const code = String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000), r = await go(code, 'create', body); if (r.status === 409) continue; const j = await r.json(); return json(r.ok ? { ...j, code } : j, r.status); }

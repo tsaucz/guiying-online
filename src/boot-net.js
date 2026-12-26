@@ -6,6 +6,6 @@ async function call(path, body, ms = 32000) {
   catch (e) { throw e.name === 'AbortError' || e instanceof TypeError ? new Error('連不上，再試一次') : e; } finally { clearTimeout(t); }
 }
 startUI({
-  create: name => call('/api/create', { name }), join: async (code, name) => ({ ...await call(`/api/${code}/join`, { name }), code }), act: (code, token, action) => call(`/api/${code}/act`, { token, action }, 12000), peek: (code, token, pin, next) => call(`/api/${code}/peek`, { token, pin, next }, 12000), poll: (code, token, seq) => call(`/api/${code}/poll`, { token, seq }),
+  create: (name, n, table) => call('/api/create', { name, table }), join: async (code, name) => ({ ...await call(`/api/${code}/join`, { name }), code }), act: (code, token, action) => call(`/api/${code}/act`, { token, action }, 12000), peek: (code, token, pin, next) => call(`/api/${code}/peek`, { token, pin, next }, 12000), look: (code, token) => call(`/api/${code}/look`, { token }, 8000), poll: (code, token, seq) => call(`/api/${code}/poll`, { token, seq }),
   qr: t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); },
 }, n => `/img/${n.includes(".") ? n : n + ".jpg"}`);
