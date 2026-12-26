@@ -26,8 +26,10 @@ const lay = () => T.evaluate(() => {
   return [...c.querySelectorAll('button,h2,.pol,.cam')].filter(x => { const r = x.getBoundingClientRect(); return r.width && !x.closest('.abt') && (r.bottom > innerHeight + 2 || r.right > innerWidth + 2 || r.top < -2); }).map(x => x.className || x.tagName).slice(0, 4);
 });
 const any = s => T.locator(`${s}:not([disabled])`).evaluateAll(l => l[Math.floor(Math.random() * l.length)]?.click());
+if (process.env.MODE) { await T.click('[data-a=tset]'); await T.click(`[data-a=mode][data-m=${process.env.MODE}]`); await T.waitForTimeout(400); await T.click('[data-a=tset]'); }
 await T.click('[data-a=start]'); const t0 = Date.now(); let done = 0, who = 0;
 while (Date.now() - t0 < 400000) {
+  if (await T.$('.rvl')) { count.揭曉 = (count.揭曉 ?? 0) + 1; await T.waitForFunction(() => !document.querySelector('.rvl'), null, { timeout: 20000 }); }
   const a = await st(); log.push(a); count[a] = (count[a] ?? 0) + 1; const h = await T.evaluate(() => document.querySelector('.pass h2')?.innerText ?? '');
   if (a !== 'wait') { const l = await lay(); if (l.length && !['pad', 'scare', 'again'].includes(a)) errs.push(`版面 ${a} ${l}`); await snap(a === 'psMe' && h.includes('交回給') ? '交回來' : a); }
   if (a === 'again') { done = 1; break; }

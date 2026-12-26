@@ -1,6 +1,7 @@
 // 玩家畫面。資料只來自 api（伺服器或單機），這裡不放任何規則判斷以外的秘密。
 import { ROLES, CARDS, PLACES, TABLE, EYE_MS } from './config.js';
 import { STORIES } from './stories.js';
+import { makeReveal } from './reveal.js';
 export function startUI(api, img) {
   const $ = q => document.querySelector(q), app = $('#app'), h = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const box = api.store ?? { getItem: k => localStorage.getItem(k), setItem: (k, x) => localStorage.setItem(k, x), removeItem: k => localStorage.removeItem(k) };
@@ -13,12 +14,13 @@ export function startUI(api, img) {
   const isHost = () => v.host === v.me, lead = () => T() || (!PH() && v.leader === v.me);
 
   /* ---------- 聲音：全部即時合成 ---------- */
-  let ac; const audio = () => { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch {} return ac; };
+  let ac; const audio = () => { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch {} return ac; };
   const noise = (t, dur, f, g, type = 'bandpass') => { const b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); const s = ac.createBufferSource(), q = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = b; q.type = type; q.frequency.value = f; a.gain.value = g; s.connect(q).connect(a).connect(ac.destination); s.start(ac.currentTime + t); };
   const tone = (t, dur, f, to, g, type = 'sawtooth') => { const o = ac.createOscillator(), a = ac.createGain(), n = ac.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(to, n + dur); a.gain.setValueAtTime(g, n); a.gain.exponentialRampToValueAtTime(.001, n + dur); o.connect(a).connect(ac.destination); o.start(n); o.stop(n + dur); };
-  const sfx = { shot() { noise(0, .05, 2600, .5); noise(.09, .05, 1500, .4); noise(.25, .9, 420, .22); }, ghost() { tone(1, 1.8, 70, 38, .4); tone(1, 1.8, 74, 41, .3); }, scare() { [913, 1190, 1477, 640].forEach(f => tone(0, 1.1, f, f * .6, .22)); noise(0, .9, 1800, .7, 'highpass'); tone(0, 1.2, 90, 30, .6); }, turn() { tone(0, .16, 660, 640, .12, 'sine'); tone(.17, .26, 880, 860, .12, 'sine'); }, knock() { noise(0, .06, 160, 1, 'lowpass'); } };
+  const sfx = { shot() { noise(0, .05, 2600, .5); noise(.09, .05, 1500, .4); noise(.25, .9, 420, .22); }, ghost() { tone(2.6, 1.8, 70, 38, .4); tone(2.6, 1.8, 74, 41, .3); }, scare() { [913, 1190, 1477, 640].forEach(f => tone(0, 1.1, f, f * .6, .22)); noise(0, .9, 1800, .7, 'highpass'); tone(0, 1.2, 90, 30, .6); }, turn() { tone(0, .16, 660, 640, .12, 'sine'); tone(.17, .26, 880, 860, .12, 'sine'); }, knock() { noise(0, .06, 160, 1, 'lowpass'); } };
   const play = k => { if (opt.sound && audio()) try { sfx[k](); } catch {} };
-  document.addEventListener('pointerdown', audio, { once: true });
+  document.addEventListener('pointerdown', audio); try { navigator.audioSession.type = 'playback'; } catch {} // iPad 開靜音時網頁音效也要出來；切出去再回來，點一下就恢復
+  const rv = makeReveal({ img, opt, audio, vibrate: p => navigator.vibrate?.(p) });
 
   const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2800); };
   const place = (g, i = v.round) => img(`${PLACES[i][0]}_${g}`);
@@ -319,7 +321,7 @@ ${isHost() ? btn('export', `複製試玩紀錄（${v.fedCount} 份意見）`, { 
   }
   function pSet() {
     const P = v && v.phase !== 'lobby' && v.phase !== 'end';
-    return `<h2>設定</h2>${sw('opt', 'sound', opt.sound, '聲音', '快門聲、驚嚇音效')}${sw('opt', 'scare', opt.scare, '驚嚇畫面', '中邪時整個螢幕跳出鬼臉')}
+    return `<h2>設定</h2>${sw('opt', 'sound', opt.sound, '聲音', '快門聲、驚嚇音效和旁白')}${sw('opt', 'scare', opt.scare, '驚嚇畫面', '拍到鬼和中邪時，整個螢幕會嚇你')}
 ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換手機或連不回來時，先放開他的座位。他用一樣的名字再加入，就能接著玩。</p><div class="pick">${v.players.filter(p => p.id !== v.me && !p.open).map(p => `<button type="button" data-a="open" data-p="${p.id}">放開 ${h(p.name)}</button>`).join('')}</div>${ui.ab ? btn('abort', '確定結束這一局', { cls: 'red' }) : btn('ab', '中止這一局，回大廳', { cls: 'b2' })}</div>` : ''}${P ? `<div class="hist"><p class="dim sm">這支手機想去別的房間時用。遊戲會等你回來；你不回來的話，這一局就會停在那裡。</p>${btn('out', '這支手機離開房間', { cls: 'b2' })}</div>` : ''}`;
   }
   function report() {
@@ -428,14 +430,18 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換�
     if (v && nv.seq < v.seq) return; const old = v, had = ONE() && old.phase !== 'lobby' && queue().length; v = nv; const k = [v.phase, v.game, v.round, v.leader, v.reject, v.d?.step, v.d?.i].join();
     if (k !== key) { back = null; pw = null; if (had && v.phase !== 'lobby' && !queue().length && v.phase !== old.phase) back = v.phase === 'escaped' ? () => { play('knock'); setTimeout(() => { if (v?.phase === 'escaped') scare(`${no(v.d.p)} 中邪了`); }, 1500); } : () => {}; if (old && old.phase !== v.phase) { mem[old.phase] = 1; store.set('read-' + old.phase, '1'); } $('#toast').classList.remove('on'); $('#toast').textContent = ''; const fresh = key !== ''; key = k; ui = v.phase === 'lobby' ? { qr: ui.qr, rules: ui.rules, roles: ui.roles } : v.phase === 'eyes' ? { pause: ui.pause } : {}; document.body.classList.remove('dark'); if (fresh && v.phase !== 'night') { if (v.phase !== 'lobby' && !pad) close(); } scrollTo(0, 0);
       if (old && !back && v.phase === 'escaped' && (v.d.p === v.me || T())) scare(T() ? `${no(v.d.p)} 中邪了` : undefined); if (old && !ONE() && v.phase === 'escape') play('knock'); }
-    if (old && !PH() && v.phase === 'develop' && old.phase === 'develop' && v.d.shown.length > old.d.shown.length) { play('shot'); if (v.d.shown.at(-1) === 'g') play('ghost'); }
-    if (old && !PH() && v.phase === 'develop' && old.phase === 'shoot' && v.d.shown.length) { play('shot'); if (v.d.shown.includes('g')) play('ghost'); }
+    if (v.phase !== 'develop' && old?.phase === 'develop') rv.stop();
+    if (!PH() && v.phase === 'shoot' && old?.phase !== 'shoot') rv.warm(v.place[0]);
+    if (old && !PH() && v.phase === 'develop' && ['develop', 'shoot'].includes(old.phase) && v.d.shown.length > (old.d.shown?.length ?? 0)) { const f = reveal(); if (back) back = f; else f(); }
+    if (old && !PH() && v.phase === 'result' && old.phase !== 'result' && v.history.at(-1).result === 'ghost') rv.sound('toll');
     const my = v.phase !== 'lobby' && v.phase !== 'end' && now()[0]; if (my && !turn && old && !T() && !document.querySelector('.scare')) { play('turn'); try { navigator.vibrate?.(60); } catch {} } turn = my;
     if (v.phase !== 'lobby' && !T()) warm(); draw(); runEyes();
   }
+  // 揭曉剛出來的照片。數位相機一次全部公布，拍立得一張一張來
+  const reveal = () => { const d = v.d, dg = v.rules.mode === 'digital', n = d.shown.length, gs = d.shown.filter(c => c === 'g').length, card = dg ? gs ? 'g' : 'n' : d.shown[n - 1], place = v.place; return () => { play('shot'); if (card === 'g' && !opt.scare) play('ghost'); rv.play({ k: place[0], card, nth: dg ? 1 : gs, seed: v.game + v.round * 2 + n, delay: dg ? .1 : 1.3, place }); }; };
   function scare(t = '抓到你了') { if (!opt.scare) return; $('#ov').innerHTML = `<button type="button" class="scare" data-a="close" aria-label="關閉"><img src="${img('poss')}" alt=""><span>${t}</span></button>`; play('scare'); try { navigator.vibrate?.([400, 80, 600]); } catch {} }
   async function loop() { const my = ++run; let bad = 0; while (my === run && token) { try { const nv = await api.poll(code, token, v?.seq ?? -1); if (my !== run) return; if (off) { off = false; toast('連線恢復了'); } bad = 0; take(nv); } catch (e) { if (my !== run) return; if (++bad === 2) { off = true; toast('連線中斷，正在重連'); } await new Promise(r => setTimeout(r, Math.min(5000, 700 * bad))); } } }
-  document.addEventListener('visibilitychange', () => { if (document.hidden && $('#ov .idv')) close(); if (document.hidden && ONE()) { ps = pw = null; if (pad) close(); draw(); } if (!document.hidden && token) { loop(); wake(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && $('#ov .idv')) close(); if (document.hidden) rv.stop(); if (document.hidden && ONE()) { ps = pw = null; if (pad) close(); draw(); } if (!document.hidden && token) { loop(); wake(); } });
   const wake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
   async function send(a) { if (busy) return; busy = true; try { take(await api.act(code, token, a)); return true; } catch (e) { toast(e.message || '沒有送出，再試一次'); } finally { busy = false; } }
   function seatIn(r) { code = r.code; token = r.token; key = ''; v = null; store.set('seat', JSON.stringify({ code, token })); try { history.replaceState(null, '', '#' + code); } catch {} wake(); loop(); }
@@ -490,5 +496,6 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換�
   let saved = null; try { saved = JSON.parse(store.get('seat')); } catch {}
   const inv = (location.hash.match(/^#(\d{5})$/) || [])[1];
   if (saved?.token && (!inv || inv === saved.code)) { code = saved.code; token = saved.token; app.innerHTML = '<main><p>回到房間中</p></main>'; loop(); } else home();
-  return { hello };
+  const demo = (i, card, nth = 1) => { audio(); rv.warm(PLACES[i][0]); setTimeout(() => { play('shot'); rv.play({ k: PLACES[i][0], card, nth, seed: Math.random() * 5 | 0, delay: .3, place: PLACES[i] }); }, 700); }; // 測試頁直接看某一場的揭曉
+  return { hello, demo };
 }

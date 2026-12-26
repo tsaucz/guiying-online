@@ -1,5 +1,6 @@
 // 測試頁：一個人試平板版。開一間真的房間，用假玩家坐滿，假玩家只按「手機上的事」；畫面和規則都跟正式版同一套
 import { api } from './net.js';
+import { PLACES } from './config.js';
 const $ = q => document.querySelector(q), sleep = ms => new Promise(r => setTimeout(r, ms)), pick = a => a[Math.floor(Math.random() * a.length)], mix = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
 const NAMES = ['阿宏', '小雯', '大寶', '阿芬', '志明', '小玉', '國棟', '美惠', '阿吉', '春嬌'], PIN = '0000';
 // 後面的字：p 只在大家用手機時有，o 只在只用 iPad 時有
@@ -105,12 +106,13 @@ function draw() {
   $('#tabs').innerHTML = `<button data-v="-1" class="${open < 0 ? 'on' : ''}">平板</button>` + (one ? [] : l).map(([a, i, s]) => `<button data-v="${i}" class="${open === i ? 'on' : ''}">${a} ${s.name}</button>`).join('');
   $('#note').textContent = one ? `只用 iPad，每個人都由你扮演。${seats.length && seats.every(s => s.pin) ? `密碼都是 ${PIN}。` : ''}` : open < 0 ? '平板由你按，其他人的手機會自動按。' : v?.phase === 'lobby' ? '這是他手機上看到的畫面。' : `這支手機現在由你按。${seats[open].pin ? `密碼是 ${PIN}。` : ''}按「平板」就換回自動。`;
   $('#sizes').innerHTML = [5, 6, 7, 8, 9, 10].map(x => `<button data-n="${x}" class="${x === n ? 'on' : ''}">${x}</button>`).join('');
+  $('#ghosts').innerHTML = PLACES.map((p, i) => `<button data-g="${i}"><b>${p[1]}</b><small>${['門房撲過來', '從樓梯爬下來', '整桌人盯著你', '從走廊衝過來', '從天花板掉下來'][i]}</small></button>`).join('') + '<button data-g="9"><b>正常照片</b><small>一樣的等待，最後沒事</small></button>';
   $('#modes').innerHTML = [[0, '大家用手機'], [1, '只用這台平板']].map(([k, t]) => `<button data-m="${k}" class="${+one === k ? 'on' : ''}">${t}</button>`).join('');
   $('#jumps').innerHTML = JUMP.filter(x => !x[3] || x[3] === (one ? 'o' : 'p')).map(([k, t, s]) => `<button data-j="${k}"><b>${t}</b><small>${s}</small></button>`).join('');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.v) view(+d.v); else if (d.j) jump(d.j); else if (d.n) size(+d.n); else if (d.m) mode(d.m === '1'); else if (b.id === 'menu') $('#panel').hidden = !$('#panel').hidden; else if (b.id === 'back') $('#panel').hidden = true;
+  if (d.v) view(+d.v); else if (d.j) jump(d.j); else if (d.n) size(+d.n); else if (d.m) mode(d.m === '1'); else if (d.g) { view(-1); $('#panel').hidden = true; const i = +d.g; $('#t').contentWindow.demo(i === 9 ? Math.floor(Math.random() * 5) : i, i === 9 ? 'n' : 'g', +$('#nth').checked + 1); } else if (b.id === 'menu') $('#panel').hidden = !$('#panel').hidden; else if (b.id === 'back') $('#panel').hidden = true;
   else if (b.id === 'auto') { if (!busy) { $('#t')?.contentWindow?.hello?.(); view(-1); $('#panel').hidden = true; (async () => { if (!(one && await phones(0, undefined, 1))) await step(); })().catch(x => toast(x.message)); } }
 });
 addEventListener('resize', fit); fresh().catch(e => toast(e.message));
