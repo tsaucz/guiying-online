@@ -7,7 +7,7 @@ export function decide(v) {
   if (v.self) for (const x of v.self.notes) {
     if (x.text === '你的亡者同伴' || x.text === '你看到的亡者') x.ids.forEach(i => { known[i] = 1; });
     if (x.text === '首位隊長是亡者') known[x.ids[0]] = 1; if (x.text === '首位隊長是活人') known[x.ids[0]] = 0;
-    if (x.text.startsWith('你用符咒查')) known[x.ids[0]] = x.text.includes('「是」') ? .8 : .1;
+    if (x.text.startsWith('你用符咒查')) known[x.ids[0]] = x.text.includes('亡者') ? .8 : .1;
   }
   const sus = Object.fromEntries(ids.map(i => [i, .3 + R() * .08]));
   for (const h of v.history ?? []) { if (h.result === 'void') continue; const t = h.team.filter(i => i !== me); for (const i of t) sus[i] += h.ghosts ? h.ghosts / t.length * .7 : -.08; }

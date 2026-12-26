@@ -77,8 +77,8 @@ export const CARDS = {
 };
 // 默認階段的步驟。t 是平板唸出來的話，o 是各自用手機玩時的一句話，see 是這一步誰可以睜眼
 // c 是預錄旁白的檔名（img/v/檔名.mp3），t 是同一段文字；改了 t 就要重錄
-export function eyeSteps(roles, first) {
-  const has = r => roles.includes(r), S = [{ c: 'open', t: '深夜，玫瑰酒店，只剩下這一桌人還醒著。可是，坐在你身邊的，真的都是人嗎？請把手機蓋在桌上。所有人，閉上眼睛。一隻手握拳，伸到桌子中間。', o: '閉上眼睛' }];
+export function eyeSteps(roles, first, one) { // one：只用一台平板，不提手機
+  const has = r => roles.includes(r), S = [{ c: one ? 'open1' : 'open', t: `深夜，玫瑰酒店，只剩下這一桌人還醒著。可是，坐在你身邊的，真的都是人嗎？${one ? '' : '請把手機蓋在桌上。'}所有人，閉上眼睛。一隻手握拳，伸到桌子中間。`, o: '閉上眼睛' }];
   const look = (see, c, t, o, shut) => S.push({ see, c, t, o }, { c: `${see}x`, t: shut, o: '閉上眼睛' });
   const g = has('21'), m = has('20'), f = has('13');
   look('D', g ? 'Dg' : 'D', `有些人，早就不在人世了。亡者，請睜開眼睛，認一認你的同伴。${g ? '遊魂，不要睜眼。' : ''}`, '亡者睜眼，認一下彼此', '記住這些臉。亡者，請閉上眼睛。');

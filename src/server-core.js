@@ -3,7 +3,7 @@ import { RuleError } from './room.js';
 export const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 export async function roomApi(room, op, b) {
   try {
-    if (op === 'join') return json(room.join(b.name, b.table === true));
+    if (op === 'join') return json(room.join(b.name, b.table === true, b.by));
     if (op === 'act') { room.act(b.token, b.action); return json(room.view(b.token)); }
     if (op === 'peek') return json(room.peek(b.token, b.pin, b.next));
     if (op === 'look') return json(room.look(b.token));

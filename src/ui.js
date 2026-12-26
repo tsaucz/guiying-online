@@ -7,8 +7,9 @@ export function startUI(api, img) {
   const store = { get(k) { try { return box.getItem('gysl-' + k); } catch { return null; } }, set(k, v) { try { v == null ? box.removeItem('gysl-' + k) : box.setItem('gysl-' + k, v); } catch {} } };
   let v = null, code = null, token = null, ui = {}, key = '', last = '', busy = false, turn = false, run = 0, off = false;
   const opt = { sound: store.get('sound') !== '0', scare: store.get('scare') !== '0' };
-  const nm = id => h(v.players.find(p => p.id === id)?.name ?? '？'), list = ids => ids.map(nm).join('、');
-  const T = () => v?.me === '@table', PH = () => !!v?.table && !T(); // T：這台是桌上的平板；PH：平板開桌時的手機
+  const blank = p => !!v.one && /^玩家\d+$/.test(p.name); // 只用一台平板時可以不寫名字，只叫號碼
+  const nm = id => { const i = v.players.findIndex(p => p.id === id), p = v.players[i]; return !p ? '？' : blank(p) ? `${i + 1} 號` : h(p.name); }, list = ids => ids.map(nm).join('、');
+  const T = () => v?.me === '@table', PH = () => !!v?.table && !T(), ONE = () => T() && !!v.one; // T：這台是桌上的平板；PH：平板開桌時的手機
   const isHost = () => v.host === v.me, lead = () => T() || (!PH() && v.leader === v.me);
 
   /* ---------- 聲音：全部即時合成 ---------- */
@@ -29,8 +30,8 @@ export function startUI(api, img) {
   // 一位玩家＝一枚圓片。場記板是隊長，黃色車票是上車，青色圓片是中邪
   const seat = (p, o = {}) => {
     const i = v.players.indexOf(p) + 1, me = p.id === v.me, L = p.id === v.leader && !['lobby', 'end'].includes(v.phase), X = v.possessed === p.id, T = o.tic ?? riding(p.id), sub = o.note ?? (T && v.sub === p.id && ['vote', 'voted', 'shoot'].includes(v.phase) ? '代放一張' : p.open ? '等他回來' : '');
-    const say = [`${i} 號 ${h(p.name)}`, me && '你', L && '隊長', X && '中邪', T && '上車', o.say, sub].filter(Boolean).join('，'), tag = o.act ? 'button' : 'div';
-    return `<${tag} class="tk ${o.cls ?? ''} ${o.act ? 'sel' : ''}" ${o.act ? `type="button" data-a="${o.act}" data-p="${p.id}" aria-pressed="${/\bon\b/.test(o.cls ?? '')}"` : 'role="img"'} aria-label="${say}" ${o.dis ? 'disabled' : ''}><span class="d ${X ? 'x' : me ? 'me' : ''}"><i>${me && !v.table ? '你' : i}</i>${L ? prop('slate', 'ld') : ''}${T ? '<em class="tic">上車</em>' : ''}${X ? `<img class="mk" src="${img('poss')}" alt="">` : ''}${o.card ?? ''}</span><b>${h(p.name)}</b>${sub ? `<small>${sub}</small>` : ''}</${tag}>`;
+    const say = [no(p.id), me && '你', L && '隊長', X && '中邪', T && '上車', o.say, sub].filter(Boolean).join('，'), tag = o.act ? 'button' : 'div';
+    return `<${tag} class="tk ${o.cls ?? ''} ${o.act ? 'sel' : ''}" ${o.act ? `type="button" data-a="${o.act}" data-p="${p.id}" aria-pressed="${/\bon\b/.test(o.cls ?? '')}"` : 'role="img"'} aria-label="${say}" ${o.dis ? 'disabled' : ''}><span class="d ${X ? 'x' : me ? 'me' : ''}"><i>${me && !v.table ? '你' : i}</i>${L ? prop('slate', 'ld') : ''}${T ? '<em class="tic">上車</em>' : ''}${X ? `<img class="mk" src="${img('poss')}" alt="">` : ''}${o.card ?? ''}</span>${blank(p) ? v.phase === 'lobby' ? '<b class="dim">寫名字</b>' : '' : `<b>${h(p.name)}</b>`}${sub ? `<small>${sub}</small>` : ''}</${tag}>`;
   };
   let ringF = null; // 平板上，圓片不排成一排，改成繞桌一圈（見 table()）
   const seats = f => T() ? (ringF = f, '') : PH() && v.phase !== 'escape' ? '' : `<div class="seats" style="--c:${v.n <= 5 ? 5 : Math.ceil(v.n / 2)}">${v.players.map(p => seat(p, f?.(p))).join('')}</div>`;
@@ -43,6 +44,9 @@ export function startUI(api, img) {
   const btn = (a, t, o = {}) => `<button type="button" class="btn ${o.cls ?? ''}" data-a="${a}" ${o.dis ? 'disabled' : ''}>${t}</button>`;
   const nextBtn = t => lead() || isHost() ? btn('next', t) : '';
   const sw = (a, k, on, t, s, dis) => `<button type="button" class="opt" role="switch" aria-checked="${!!on}" data-a="${a}" data-k="${k}" ${dis ? 'disabled' : ''}><span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span><i></i></button>`;
+
+  const flip = () => Math.random() < .5, two = (f, a, b) => f ? b + a : a + b; // 左右隨機
+  const WHO = '一般角色只能選真的。變臉鬼兩個都可以選，膽小的收音師只能選亡者。'; // 每個被查的人看到的都一樣
 
   /* ---------- 首頁與大廳 ---------- */
   function home(err) {
@@ -91,7 +95,7 @@ ${set}</main>`,
       case 'develop': return d.full ? nx(v.rules.mode === 'digital' ? '照片出來了' : '照片出完了') : L ? [true, '按紅色快門'] : [false, `等隊長 ${nm(v.leader)} 按快門`];
       case 'amulet': return L ? [true, '用護身符擋掉這張嗎？'] : [false, `等隊長 ${nm(v.leader)} 決定護身符`];
       case 'result': { const x = v.history.at(-1); return nx(x.result === 'ghost' ? '這一場拍到鬼' : x.saved ? '護身符擋掉了' : x.result === 'void' ? '重拍，這一場不算' : '這一場正常'); }
-      case 'charm': { const U = v.charm.user; return d.step === 'push' ? d.target === v.me ? [true, `${nm(U)} 問：你是亡者嗎？`] : [false, `等 ${nm(d.target)} 回答符咒`] : U === v.me ? [true, d.step === 'say' ? '看答案，再公開說結果' : '符咒用在誰身上？'] : [false, `等 ${nm(U)} ${d.step === 'say' ? '說結果' : '用符咒'}`]; }
+      case 'charm': { const U = v.charm.user; return d.step === 'push' ? d.target === v.me ? [true, `${nm(U)} 用符咒查你，選一個`] : [false, `等 ${nm(d.target)} 回答符咒`] : U === v.me ? [true, d.step === 'say' ? '看答案，再公開說結果' : '符咒用在誰身上？'] : [false, `等 ${nm(U)} ${d.step === 'say' ? '說結果' : '用符咒'}`]; }
       case 'escape': return d.mine ? [false, `${wait(rest(d.done))} 選人`] : [true, '選一個人，別讓旁邊看到'];
       case 'escaped': return nx(v.d.p === v.me ? '你中邪了' : `${nm(v.d.p)} 中邪了`);
       case 'hunt': return d.hunter === v.me ? [true, '誰是驅魔少女？'] : [false, `等 ${nm(d.hunter)} 指認驅魔少女`];
@@ -106,14 +110,14 @@ ${set}</main>`,
       case 'team': return L ? [true, '你是隊長，在平板上派票'] : [false, '看平板，大家一起討論'];
       case 'vote': return [false, '用投票卡表決'];
       case 'shoot': return d.slots.includes(v.me) && !d.done.includes(v.me) ? [true, d.slots.filter(i => i === v.me).length > 1 ? '兩副照片，各選一張' : '選一張照片放進相機'] : [false, on ? '放好了，看平板' : '你沒有上車，看平板'];
-      case 'charm': return d.step === 'push' && d.target === v.me ? [true, '符咒問你：你是亡者嗎？'] : d.step === 'say' && v.charm.user === v.me ? [true, '看答案，再開口說結果'] : [false, '看平板'];
+      case 'charm': return d.step === 'push' && d.target === v.me ? [true, '符咒查到你，選一個'] : d.step === 'say' && v.charm.user === v.me ? [true, '看答案，再開口說結果'] : [false, '看平板'];
       case 'escape': return d.mine ? [false, '選好了，等其他人'] : [true, '選一個人，別讓旁邊看到'];
       case 'escaped': return [false, d.p === v.me ? '你中邪了，不能上車' : '看平板'];
       case 'end': return [false, '這一局結束了'];
       default: return [false, L ? '你是隊長，看平板' : '看平板'];
     }
   }
-  const no = id => `${v.players.findIndex(p => p.id === id) + 1} 號 ${nm(id)}`;
+  const no = id => { const i = v.players.findIndex(p => p.id === id); return `${i + 1} 號${i < 0 || blank(v.players[i]) ? '' : ' ' + nm(id)}`; };
   function tableNow() {
     const d = v.d ?? {}, l = no(v.leader);
     switch (v.phase) {
@@ -125,7 +129,7 @@ ${set}</main>`,
       case 'block': return [true, `隊長 ${l}，留一張不洗`];
       case 'develop': return [true, d.full ? '照片出完了' : `隊長 ${l}，按紅色快門`];
       case 'amulet': return [true, `隊長 ${l}，用護身符擋掉嗎？`];
-      case 'charm': { const U = no(v.charm.user); return [d.step !== 'push', d.step === 'push' ? `${no(d.target)}，看手機回答` : d.step === 'say' ? `${U} 看手機，再公開說結果` : `${U}，符咒用在誰身上？`]; }
+      case 'charm': { const U = no(v.charm.user); return [d.step !== 'push', d.step === 'push' ? `${no(d.target)}，看手機回答` : d.step === 'say' ? v.one ? `${U}，公開說結果` : `${U} 看手機，再公開說結果` : `${U}，符咒用在誰身上？`]; }
       case 'escape': return [false, `每個人都看手機選一個人，還有 ${rest(d.done).length} 人`];
       case 'escaped': return [true, `${no(d.p)} 中邪了`];
       case 'hunt': return [true, `厲鬼 ${no(d.hunter)}，誰是驅魔少女？`];
@@ -195,7 +199,7 @@ ${set}</main>`,
       if (PH() && !(d.step === 'push' && t === v.me)) return d.step === 'say' && v.charm.user === v.me ? [duo('<button type="button" class="vt y" data-a="id">看答案</button>'), ''] : S.idle();
       if (d.step === 'pick' && me) return [`<div class="mid duo">${prop('talisman', 'fu', '符咒')}${pol ? `<div class="use"><button type="button" class="vt ${m === 'check' ? 'on' : ''}" data-a="cu" data-m="check" aria-pressed="${m === 'check'}" ${d.targets.length ? '' : 'disabled'}>查一個人</button><button type="button" class="vt ${m === 'save' ? 'on' : ''}" data-a="cu" data-m="save" aria-pressed="${m === 'save'}" ${d.save ? '' : 'disabled'}>${d.save ? `救 ${nm(v.possessed)}` : '救中邪的人'}</button></div>` : ''}</div>${seats(p => { const o = m === 'check' && d.targets.includes(p.id); return m === 'check' ? { act: 'cp', cls: ui.c === p.id ? 'on' : o ? '' : 'off', dis: !o, card: ui.c === p.id ? small('talisman') : '' } : { cls: p.id === v.possessed ? 'on' : 'off', card: p.id === v.possessed ? small('talisman') : '' }; })}`,
         m === 'save' ? btn('charmSave', '救他', { dis: !d.save }) : btn('charmCheck', '查他', { dis: !ui.c }), '<button type="button" class="tx" data-a="charmSkip">這次不用</button>'];
-      if (d.step === 'push' && t === v.me) return [duo(vt('push', 1, '是') + vt('push', 0, '不是')), ''];
+      if (d.step === 'push' && t === v.me) { const f = ui.f2 ??= { x: flip() }; return [duo(two(f.x, vt('push', 1, '亡者'), vt('push', 0, '活人')) + `<p class="dim sm">${WHO}</p>`), '']; }
       if (d.step === 'say' && me) return [duo((T() ? '' : '<button type="button" class="vt y" data-a="id">看答案</button>') + vt('told', 1, '說他是亡者') + vt('told', 0, '說他不是')), ''];
       return [fu + S1, ''];
     },
@@ -211,7 +215,7 @@ ${set}</main>`,
     end() {
       const D = v.winner === 'D', END = { ghosts: ['亡者獲勝', '老闆娘把照片夾進登記簿，一格一格寫上你們的名字。主桌的空椅子坐滿了。玫瑰酒店，今晚客滿。'], hunt: ['亡者逆轉', '老闆娘走到她面前，客氣地笑了笑：「原來是你。」只有她看得見出去的門。她一被留下，門就不見了。'], survive: ['活人獲勝', '櫃檯的鈴自己響了一聲，門開了，外面天剛亮。車開了十分鐘，司機的手機響了：「你們怎麼開走了？我們還在便利商店等。」'] }[v.how], f = ui.f ??= {};
       const ask = (k, q, o) => `<div><h3>${q}</h3><div class="pick" style="margin-top:8px">${o.map(([val, t]) => `<button type="button" data-a="fb" data-k="${k}" data-v="${val}" class="${String(f[k]) === String(val) ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
-      return [`${stamp(END[0], D ? 'g' : 'n')}<div class="rv">${v.players.map(p => `<div class="${ROLES[p.role].camp}"><img src="${img('a' + p.role)}" alt=""><b>${h(p.name)}</b><br>${ROLES[p.role].name}${v.hunted === p.id ? '<br>被指認' : ''}${p.role === '30' && !D ? `<br>${v.haunted.includes(p.id) ? '中邪過，一起贏' : '沒中邪過，算輸'}` : ''}</div>`).join('')}</div>
+      return [`${stamp(END[0], D ? 'g' : 'n')}<div class="rv">${v.players.map(p => `<div class="${ROLES[p.role].camp}"><img src="${img('a' + p.role)}" alt=""><b>${nm(p.id)}</b><br>${ROLES[p.role].name}${v.hunted === p.id ? '<br>被指認' : ''}${p.role === '30' && !D ? `<br>${v.haunted.includes(p.id) ? '中邪過，一起贏' : '沒中邪過，算輸'}` : ''}</div>`).join('')}</div>
 <details><summary>後來怎麼了</summary><div><p class="hand">${END[1]}</p></div></details>
 ${T() ? '' : v.fed ? `<p class="say">收到你的意見了，謝謝。（${v.fedCount} 份）</p>` : `<div class="end">${ask('fun', '好不好玩？', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5 很好玩']])}${ask('pace', '節奏', [['太拖', '太拖'], ['剛好', '剛好'], ['太快', '太快']])}${ask('again', '想再玩一局嗎？', [['想', '想'], ['看情況', '看情況'], ['不想', '不想']])}<div><h3>哪裡看不懂、無聊或不公平？</h3><textarea id="ftext" style="margin-top:8px" maxlength="600" aria-label="意見">${h(f.text)}</textarea></div>${btn('feedback', '送出意見', { dis: !f.fun, cls: 'b2' })}</div>`}
 ${isHost() ? btn('export', `複製試玩紀錄（${v.fedCount} 份意見）`, { cls: 'b2' }) : ''}`, isHost() ? btn('again', '再玩一局') : ''];
@@ -228,9 +232,9 @@ ${isHost() ? btn('export', `複製試玩紀錄（${v.fedCount} 份意見）`, { 
   // 密碼鍵盤。mode：enter 輸入、set 第一次設、new 改密碼。畫面對每個人都一樣
   function drawPad() {
     const P = pad, t = P.mode === 'enter' ? '輸入密碼' : P.first ? '再按一次' : P.mode === 'new' ? '設新的 4 位數密碼' : '設一組 4 位數密碼', n = P.val.length;
-    sheet(`<div class="pad"><h2>${t}</h2><p class="dots" role="status" aria-label="已輸入 ${n} 位">${Array.from({ length: Math.max(4, n) }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</p><p class="msg" role="alert">${P.msg ?? ''}</p><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'B'].map(k => `<button type="button" data-a="key" data-k="${k}" ${k === 'C' ? 'aria-label="清除"' : k === 'B' ? 'aria-label="刪一位"' : ''}>${k === 'C' ? '清除' : k === 'B' ? '⌫' : k}</button>`).join('')}</div>${P.mode === 'enter' ? btn('unlock', '打開', { dis: n < 4 }) + (v.master ? '<p class="dim">忘記密碼可以用萬用碼。</p>' : '') : '<p class="dim">每次看身分牌都要輸入，別讓旁邊看到。</p>'}</div>`);
+    sheet(`<div class="pad"><h2>${P.who ? `${P.who}，` : ''}${t}</h2><p class="dots" role="status" aria-label="已輸入 ${n} 位">${Array.from({ length: Math.max(4, n) }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</p><p class="msg" role="alert">${P.msg ?? ''}</p><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'B'].map(k => `<button type="button" data-a="key" data-k="${k}" ${k === 'C' ? 'aria-label="清除"' : k === 'B' ? 'aria-label="刪一位"' : ''}>${k === 'C' ? '清除' : k === 'B' ? '⌫' : k}</button>`).join('')}</div>${P.mode === 'enter' ? btn('unlock', '打開', { dis: n < 4 }) + (v.master ? '<p class="dim">忘記密碼可以用萬用碼。</p>' : '') : '<p class="dim">每次看身分牌都要輸入，別讓旁邊看到。</p>'}</div>`);
   }
-  const openPad = mode => { pad = { mode, val: '', old: pinOk }; drawPad(); };
+  const openPad = (mode, o) => { pad = { mode, val: '', old: pinOk, ...o }; drawPad(); };
   function press(k) {
     const P = pad; if (!P || P.wait) return; P.msg = ''; if (k === 'C') P.val = ''; else if (k === 'B') P.val = P.val.slice(0, -1); else if (P.val.length < (P.mode === 'enter' ? 12 : 4)) P.val += k;
     if (P.mode !== 'enter' && P.val.length === 4) { if (!P.first) { P.first = P.val; P.val = ''; } else if (P.first === P.val) return unlock(); else Object.assign(P, { first: null, val: '', msg: '兩次不一樣，重新設一次' }); }
@@ -238,15 +242,18 @@ ${isHost() ? btn('export', `複製試玩紀錄（${v.fedCount} 份意見）`, { 
   }
   async function unlock() {
     if (asking) return; asking = true; const P = pad; if (P) P.wait = true;
-    try { const r = P?.mode === 'new' ? await api.peek(code, token, P.old, P.val) : await api.peek(code, token, P?.val); if (pad !== P) return; pinOk = P?.val ?? null; pinned = token; pad = null; ui.seen = true; draw(); identity(r); if (P?.mode === 'new') toast('密碼改好了'); }
+    try { if (P?.cb) { const r = await api.peek(code, P.tok, P.val); if (pad === P) { close(); P.cb(r, P.val); } return; } const r = P?.mode === 'new' ? await api.peek(code, token, P.old, P.val) : await api.peek(code, token, P?.val); if (pad !== P) return; pinOk = P?.val ?? null; pinned = token; pad = null; ui.seen = true; draw(); identity(r); if (P?.mode === 'new') toast('密碼改好了'); }
     catch (e) { if (P && pad === P) { Object.assign(P, { wait: false, val: '', first: null, msg: e.message || '連不上，再試一次' }); drawPad(); } else toast(e.message || '連不上，再試一次'); } finally { asking = false; }
   }
-  function identity(r) {
+  const about = r => {
     const s = r.self, R = ROLES[s.role], D = s.camp === 'D', names = a => `<div class="names">${a.map(i => `<b>${nm(i)}</b>`).join('')}</div>`;
-    const now = r.answer != null ? `<p class="say">${nm(r.target)} 回答「${r.answer ? '是' : '不是'}」亡者。只有你知道，你可以照實說，也可以說謊。</p>` : r.mates?.length ? `<div><h3>同伴選了誰</h3>${r.mates.map(m => `<p>${nm(m[0])} 選 ${nm(m[1])}</p>`).join('')}</div>` : '';
-    sheet(`${now}<div class="idc"><img src="${cards[s.role] || img(`c${s.role}.webp`)}" alt="${R.name}的身分牌"></div><h2 class="idn"><small>No. ${s.role}</small>${R.name}<span class="tag ${s.camp}">${D ? '亡者' : '活人'}</span></h2>
-<div><h3>能力</h3><p>${R.text}</p></div><div><h3>怎麼贏</h3><p>${D ? '三次拍到鬼，或在最後認出驅魔少女。' : '拍到三次正常照片，而且驅魔少女不能被厲鬼認出來。'}</p></div>${s.later ? '<p class="dim">默認階段結束後，這裡會多出你知道的事。</p>' : ''}${s.notes.map(n => `<div><h3>${n.text}</h3>${n.ids.length ? names(n.ids) : ''}${n.hidden ? '<p class="dim sm" style="margin-top:6px">場上還有一個無影鬼，你看不到。</p>' : ''}</div>`).join('')}${s.card ? `<div><h3>專屬卡：${CARDS[s.card].name}</h3><p>${CARDS[s.card].text}上車拍照時可以偷偷多放進去，整局一次。</p></div>` : ''}
-<div><h3>你的故事</h3><p class="say">${STORIES[s.role]}</p></div>${btn('close', '蓋回去')}<button type="button" class="tx" data-a="newpin">改密碼</button>`, 'idv');
+    const now = r.answer != null ? `<p class="say">${nm(r.target)} 選的是「${r.answer ? '亡者' : '活人'}」。只有你知道，你可以照實說，也可以說謊。</p>` : r.mates?.length ? `<div><h3>同伴選了誰</h3>${r.mates.map(m => `<p>${nm(m[0])} 選 ${nm(m[1])}</p>`).join('')}</div>` : '';
+    return { now, pic: `<div class="idc"><img src="${cards[s.role] || img(`c${s.role}.webp`)}" alt="${R.name}的身分牌"></div>`, name: `<h2 class="idn"><small>No. ${s.role}</small>${R.name}<span class="tag ${s.camp}">${D ? '亡者' : '活人'}</span></h2>`, text: `
+<div><h3>能力</h3><p>${R.text}</p></div><div><h3>怎麼贏</h3><p>${D ? '三次拍到鬼，或在最後認出驅魔少女。' : '拍到三次正常照片，而且驅魔少女不能被厲鬼認出來。'}</p></div>${s.later && !v.one ? '<p class="dim">默認階段結束後，這裡會多出你知道的事。</p>' : ''}${s.notes.map(n => `<div><h3>${n.text}</h3>${n.ids.length ? names(n.ids) : ''}${n.hidden ? '<p class="dim sm" style="margin-top:6px">場上還有一個無影鬼，你看不到。</p>' : ''}</div>`).join('')}${s.card ? `<div><h3>專屬卡：${CARDS[s.card].name}</h3><p>${CARDS[s.card].text}上車拍照時可以偷偷多放進去，整局一次。</p></div>` : ''}
+<div><h3>你的故事</h3><p class="say">${STORIES[s.role]}</p></div>` };
+  };
+  function identity(r) {
+    const s = r.self, a = about(r); sheet(`${a.now}${a.pic}${a.name}${a.text}${btn('close', '蓋回去')}<button type="button" class="tx" data-a="newpin">改密碼</button>`, 'idv');
     const im = $('#ov .idc img'); im.addEventListener('error', () => { im.src = img(`c${s.role}.webp`) + '?again'; }, { once: true });
   }
 
@@ -275,7 +282,7 @@ ${isHost() ? btn('export', `複製試玩紀錄（${v.fedCount} 份意見）`, { 
       develop: [pol ? '按快門' : '公布照片', [pol ? '隊長按一下紅色快門，出來一張照片，按到出完。' : '所有照片一次全部公布。', v.need > 1 ? '這一場要兩張靈異照片才算拍到鬼。' : '只要出現一張靈異照片，這一場就算拍到鬼。', ...(d.shown ?? []).filter(c => CARDS[c]).map(c => `<b>${CARDS[c].name}</b>：${CARDS[c].text}`)]],
       amulet: ['護身符', ['由這一場的隊長決定，大家可以給意見。用了就擋掉這張靈異照片，這一場改算正常' + (pol && v.rules.possess ? '，也不會有人中邪。' : '。'), '整局只能用一次，只有第 3、4、5 場能用，而且只擋得掉一張。']],
       result: ['結果', !x ? [] : [x.result === 'void' ? '相機裡剩下的照片全部翻開。換下一位隊長，同一個地點再拍一次。' : x.result === 'ghost' ? `出現 ${x.ghosts} 張靈異照片，算一次拍到鬼。${x.ghosts > 1 && v.amulet && !v.amulet.used && x.round >= 2 ? '護身符只擋得掉一張，所以這次擋不住。' : ''}` : x.saved ? `隊長 ${nm(x.leader)} 用掉護身符，靈異照片不算。` : x.ghosts ? `洗出 ${x.ghosts} 張靈異照片，這一場要 ${x.need} 張才算。` : '洗出來的照片都沒有拍到人。', x.result === 'ghost' && v.possessed && v.possessLong && pol && `${nm(v.possessed)} 還在中邪。沒有先用符咒救他，亡者這次就不能再選人。`, v.blackoutNext && '電閘被拉下了。下一場不能用專屬卡，也不能用符咒查人。', '先到三次就分勝負。']],
-      charm: ['符咒', [`還有 ${v.charm?.left} 張，現在由 ${nm(v.charm?.user)} 決定。一張只能選一種用法：查一個人是不是亡者${pol ? '，或救一個中邪的人' : ''}。`, '被查的人只讓拿符咒的人看到答案。拿符咒的人再公開說結果，他可以說謊。', big ? '用了之後，使用權會交給那個人。拿過符咒的人不能再被查。' : '整局只有這一張，由當回合的隊長決定。']],
+      charm: ['符咒', [`還有 ${v.charm?.left} 張，現在由 ${nm(v.charm?.user)} 決定。一張只能選一種用法：查一個人是不是亡者${pol ? '，或救一個中邪的人' : ''}。`, '被查的人自己選「活人」或「亡者」，只有拿符咒的人看得到。看完再公開說結果，他可以說謊。', WHO + '選錯了系統會擋下來。', big ? '用了之後，使用權會交給那個人。拿過符咒的人不能再被查。' : '整局只有這一張，由當回合的隊長決定。']],
       escape: ['逃跑', ['每次拍到鬼，亡者會讓一個剛才上車的人中邪。亡者選最多的那個人會中邪。', '亡者可以打開身分牌，看同伴選了誰。每個人都要選，這樣旁邊的人看不出誰是亡者。活人選自己最懷疑的，結束後才公開。']],
       escaped: ['中邪', [`${v.possessLong ? '用符咒解除之前都不能上車' : '下一次拍照不能上車'}，但還是可以討論、投票。`, '輪到中邪的人當隊長時，可以選人，只是要指定別人替他放照片。']],
       hunt: ['抓交替', ['活人拍到三次正常，還差一關。厲鬼老闆娘要指認誰是驅魔少女，指中，亡者逆轉獲勝。', '亡者可以公開討論。活人可以演戲，混淆他們。']],
@@ -307,7 +314,7 @@ ${isHost() ? btn('export', `複製試玩紀錄（${v.fedCount} 份意見）`, { 
     // 誰上過哪幾場、那一場結果如何（公開資訊）
     const H = v.history.filter(x => x.result !== 'void'), grid = H.length ? `<table class="who"><tr><th></th>${H.map(x => `<th>${x.round + 1}</th>`).join('')}</tr>${v.players.map(p => `<tr><th>${h(p.name)}</th>${H.map(x => `<td>${x.team.includes(p.id) ? `<i class="${x.result}">${x.result === 'ghost' ? '鬼' : '正'}</i>` : ''}</td>`).join('')}</tr>`).join('')}</table><p class="dim sm">誰上過哪一場。鬼：那一場拍到鬼。</p>` : '';
     const sus = v.suspects?.length ? `<div class="hist"><h3>逃跑時大家懷疑誰</h3>${v.suspects.map(x => `<p class="sm">第 ${x.round + 1} 場：${Object.entries(x.picks).map(([a, b]) => `${nm(a)} 懷疑 ${nm(b)}`).join('、')}</p>`).join('')}</div>` : '';
-    const ct = v.charmTruth?.length ? `<div class="hist"><h3>符咒的真相</h3>${v.charmTruth.map(x => `<p class="sm">${nm(x.from)} 查 ${nm(x.to)}：回答「${x.answer ? '是' : '不是'}」，他說「${x.said ? '是' : '不是'}」</p>`).join('')}</div>` : '';
+    const ct = v.charmTruth?.length ? `<div class="hist"><h3>符咒的真相</h3>${v.charmTruth.map(x => `<p class="sm">${nm(x.from)} 查 ${nm(x.to)}：選「${x.answer ? '亡者' : '活人'}」，他說${x.said ? '是亡者' : '不是亡者'}</p>`).join('')}</div>` : '';
     return `<h2>紀錄</h2>${grid}${out || '<p class="dim">還沒有紀錄。</p>'}${ct}${sus}`;
   }
   function pSet() {
@@ -341,13 +348,60 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換�
   function table() {
     if (v.phase === 'lobby') {
       if (ui.set) return `<main class="lob tset"><div class="row"><h2>規則與角色</h2><button type="button" class="tx fix" data-a="tset">回到桌面</button></div>${lobby()}</main>`;
-      const s = ui.sw, ok = !v.rolesProblem;
-      return `<div class="tbl">${ring(p => ({ act: 'swap', cls: s === p.id ? 'on' : ''}))}<div class="ctr"><div class="code"><p>掃碼入座，房號</p><b>${code}</b>${api.qr(link())}</div>
+      const s = ui.sw, ok = !v.rolesProblem, how2 = `<div class="votes how2">${[[0, '大家用手機'], [1, '只用這台平板']].map(([k, t]) => `<button type="button" class="vt ${!!v.one === !!k ? 'on' : ''}" data-a="one" data-y="${k}" aria-pressed="${!!v.one === !!k}">${t}</button>`).join('')}</div>`, links = `<div class="row lnk"><button type="button" class="tx" data-a="tset">規則與角色</button><button type="button" class="tx" data-a="how">說明</button><button type="button" class="tx" data-a="out">收桌</button></div>`;
+      if (v.one) return `<div class="tbl">${ring(() => ({ act: 'nameit' }))}<div class="ctr">${how2}<div class="code cnt"><p>幾個人玩</p><div>${[5, 6, 7, 8, 9, 10].map(k => `<button type="button" data-a="count" data-n="${k}" class="${k === v.n ? 'on' : ''}" aria-pressed="${k === v.n}">${k}</button>`).join('')}</div></div>
+<p class="cue">照座位坐一圈，點圓片可以寫名字</p><div class="acts">${btn('start', ok ? '開始' : h(v.rolesProblem), { dis: !ok })}</div>${links}</div></div>`;
+      return `<div class="tbl">${ring(p => ({ act: 'swap', cls: s === p.id ? 'on' : ''}))}<div class="ctr">${how2}<div class="code"><p>掃碼入座，房號</p><b>${code}</b>${api.qr(link())}</div>
 <p class="cue">${s ? '再點一個人，兩人換位置' : v.n < 5 ? `已經 ${v.n} 人，要 5 到 10 人` : '照座位排好了嗎？點兩個人可以互換'}</p>
-<div class="acts">${s ? btn('tkick', `請 ${nm(s)} 離開`, { cls: 'b2' }) : btn('start', ok ? '開始' : h(v.rolesProblem), { dis: !ok })}</div><div class="row lnk"><button type="button" class="tx" data-a="tset">規則與角色</button><button type="button" class="tx" data-a="how">說明</button><button type="button" class="tx" data-a="out">收桌</button></div></div></div>`;
+<div class="acts">${s ? btn('tkick', `請 ${nm(s)} 離開`, { cls: 'b2' }) : btn('start', ok ? '開始' : h(v.rolesProblem), { dis: !ok })}</div>${links}</div></div>`;
     }
+    const pv = ONE() && v.phase !== 'end' && passing(); if (pv) return pv;
     ringF = null; const [body, foot, extra] = S[v.phase](), end = v.phase === 'end';
-    return `<div class="tbl ${end ? 'fin' : ''}">${end ? '' : ring(ringF)}<div class="ctr">${v.phase === 'eyes' ? '' : topbar()}<main>${body}</main><div class="acts">${extra ?? ''}${foot}</div></div><button type="button" class="bkb" data-a="how"><i></i><b>說明</b></button></div>`;
+    return `<div class="tbl ${end ? 'fin' : ''}">${end ? '' : ring(ringF)}<div class="ctr">${v.phase === 'eyes' ? '' : topbar()}<main>${body}</main><div class="acts">${extra ?? ''}${foot}</div></div>${v.one && !['eyes', 'end'].includes(v.phase) ? `<button type="button" class="idb" data-a="who" aria-label="再看一次身分牌">${prop('back-id')}<span>身分</span></button>` : ''}<button type="button" class="bkb" data-a="how"><i></i><b>說明</b></button></div>`;
+  }
+  /* ---------- 只用一台平板：輪流傳著看。每個人的畫面和按的次數都一樣，左右隨機，旁邊看不出選了什麼 ---------- */
+  const seatsOf = api.seats ?? (() => { try { return JSON.parse(store.get('one')) ?? {}; } catch { return {}; } })(); // 這台平板開的座位 { code, t: { 玩家 id: token } }
+  const tok = id => seatsOf.t?.[id], keepSeats = () => store.set('one', JSON.stringify(seatsOf));
+  let ps = null, back = null, pw = null, counting = false; // ps 正在傳給誰；back 等平板放回桌上；pw 有人想再看身分牌
+  function queue() {
+    const d = v.d ?? {}, ids = v.players.map(p => p.id);
+    switch (v.phase) {
+      case 'night': return ids.filter(i => !d.ready.includes(i));
+      case 'shoot': return ids.filter(i => d.slots.includes(i) && !d.done.includes(i));
+      case 'escape': return ids.filter(i => !d.done.includes(i));
+      case 'charm': return d.step === 'push' ? [d.target] : d.step === 'say' && ui.told == null ? [v.charm.user] : [];
+    }
+    return [];
+  }
+  function passing() {
+    document.body.classList.remove('dark'); if (back) return `<div class="tbl pass"><div class="mid">${prop('back-ph', 'pbk')}<h2>把平板放回桌子中間</h2>${btn('psBack', '放好了')}</div></div>`;
+    if (pw) return pw.r ? secret(pw) : `<div class="tbl pass"><h2>誰要看身分牌？</h2><div class="seats" style="--c:5">${v.players.map(p => seat(p, { act: 'whoIs' })).join('')}</div><button type="button" class="tx" data-a="whoX">回到桌面</button></div>`;
+    const l = queue(), id = l[0]; if (!id) { ps = null; return ''; } const kind = v.phase === 'charm' ? v.d.step : v.phase, k = [v.game, v.round, kind, id].join();
+    if (ps?.k !== k) ps = { k, id, kind, step: 'hand', side: [flip(), flip(), flip()], team: [...v.team].sort(() => Math.random() - .5) };
+    if (ps.r) return secret(ps);
+    if (ps.step === 'hand') return `<div class="tbl pass"><div class="me1">${seat(v.players.find(p => p.id === id), { tic: false })}</div><h2>${kind === 'say' ? '選好了，請把平板交回給' : '請把平板交給'} ${no(id)}</h2>${btn('psMe', `我是 ${v.players.findIndex(p => p.id === id) + 1} 號`)}<p class="dim">${l.length > 1 ? `還有 ${l.length} 人要看。` : ''}拿近一點，別讓旁邊看到。</p></div>`;
+    return `<div class="tbl pass">${acting()}<button type="button" class="tx" data-a="psId">先看身分牌</button></div>`;
+  }
+  function acting() {
+    if (ps.kind === 'push') return `<h2>${no(v.charm.user)} 用符咒查你，選一個</h2><div class="votes">${two(ps.side[0], vt('psPush', 1, '亡者'), vt('psPush', 0, '活人'))}</div><p class="dim">${WHO}</p>`;
+    if (ps.kind === 'escape') return `<h2>選一個人</h2><div class="seats" style="--c:5">${ps.team.map(i => seat(v.players.find(p => p.id === i), { act: 'psDk', tic: false, cls: ps.p === i ? 'on' : '' })).join('')}</div>${btn('psDark', '就選他', { dis: !ps.p })}`;
+    const n = v.d.slots.filter(i => i === ps.id).length, g = ps.g ??= Array(n).fill(null), ask = v.roles.some(r => ROLES[r].card), one = (i, G) => `<button type="button" class="pol ${g[i] === !!G ? 'on' : ''}" data-a="psPh" data-i="${i}" data-g="${G}" aria-pressed="${g[i] === !!G}"><span class="im"><img src="${place(G ? 'g' : 'n')}" alt=""></span><span class="cap">${G ? '靈異' : '正常'}</span></button>`, sp = y => vt('psSp', y, y ? '放專屬卡' : '不放專屬卡', ps.sp === !!y ? 'on' : '', ps.sp === !!y);
+    return `<h2>${n > 1 ? '兩副照片，各選一張' : '選一張照片放進相機'}</h2><div class="decks ${n > 1 ? '' : 'o'}">${g.map((_, i) => `<div>${n > 1 ? `<em class="lb">${i ? '隊長的' : '你的'}</em>` : ''}<div class="two">${two(ps.side[i], one(i, 0), one(i, 1))}</div></div>`).join('')}</div>${ask ? `<div class="votes">${two(ps.side[2], sp(0), sp(1))}</div>` : ''}${btn('psShoot', '放進相機', { dis: g.includes(null) || (ask && ps.sp == null) })}`;
+  }
+  // 按住才看得到，放開就蓋上。內容先放好，只切換顯示，手指底下的按鈕不會被換掉
+  function secret(o) {
+    const a = about(o.r), ans = o.kind === 'say';
+    return `<div class="tbl pass sec" id="sec"><div class="hid">${ans ? `<p class="ans">${no(o.r.target)} 選的是<b>${o.r.answer ? '亡者' : '活人'}</b></p>` : `${a.pic}<div class="abt">${a.name}${a.text}</div>`}</div><div class="cov">${prop(ans ? 'talisman' : 'back-id')}</div><div class="hb"><button type="button" class="btn hold" data-peek>${ans ? '按住看結果，放開就關掉' : '按住看身分牌'}</button>${ans ? '' : btn(o === pw ? 'whoX' : 'psDone', '看好了', { dis: !o.saw, cls: 'b2' })}</div></div>`;
+  }
+  const peekOff = () => { const e = $('#sec.on'); if (!e) return; e.classList.remove('on'); const o = pw ?? ps; if (!o) return; o.saw = true; if (o.kind === 'say') { ps = null; ui.told = 0; draw(); } else { const b = e.querySelector('[data-a]'); if (b) b.disabled = false; } };
+  document.addEventListener('pointerdown', e => { if (e.target.closest?.('[data-peek]')) $('#sec')?.classList.add('on'); });
+  for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, peekOff);
+  async function askPin(id, cb) { if (busy) return; busy = true; try { const x = await api.poll(code, tok(id), -1); if (x.gone) throw new Error('這個座位不是這台平板開的'); openPad(x.pin ? 'enter' : 'set', { tok: tok(id), who: no(id), cb }); } catch (e) { toast(e.message); } finally { busy = false; } }
+  async function as(id, a) { if (busy) return; busy = true; try { await api.act(code, tok(id), a); take(await api.poll(code, token, -1)); return true; } catch (e) { toast(e.message || '沒有送出，再試一次'); } finally { busy = false; } }
+  async function count(n) {
+    if (counting) return; counting = true;
+    try { if (seatsOf.code !== code) { seatsOf.code = code; seatsOf.t = {}; } while (v.one && v.n !== n) { if (v.n < n) { let k = 1; while (v.players.some(p => p.name === `玩家${k}`)) k++; const r = await api.join(code, `玩家${k}`, token); seatsOf.t[r.id] = r.token; keepSeats(); take(await api.poll(code, token, -1)); } else take(await api.act(code, token, { type: 'kick', p: v.players.at(-1).id })); } }
+    catch (e) { toast(e.message || '沒有成功，再按一次'); } finally { counting = false; }
   }
   // 平板唸出默認階段：先用預錄旁白，放不出來才用裝置內建語音，再不行就照字數停留
   const voice = new Audio(), clips = {}; voice.preload = 'auto';
@@ -366,14 +420,14 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換�
   const nextEye = i => api.act(code, token, { type: 'eyes', i }).then(take).catch(() => {});
   function runEyes(again) {
     if (v.phase !== 'eyes') { if (eyeKey) { hush(); eyeKey = ''; } return; } const i = v.d.i, k = `${v.game}-${i}`; if (k === eyeKey && !again) return; eyeKey = k; hush(); const st = v.d.steps[i];
-    if (PH()) return; if (!T()) { eyeT = setTimeout(function f() { if (v?.phase === 'eyes' && v.d.i === i) { nextEye(i); eyeT = setTimeout(f, 1500); } }, EYE_MS(st) + 200); return; }
+    if (PH() || back) return; if (!T()) { eyeT = setTimeout(function f() { if (v?.phase === 'eyes' && v.d.i === i) { nextEye(i); eyeT = setTimeout(f, 1500); } }, EYE_MS(st) + 200); return; }
     if (ui.pause) return; for (const x of v.d.steps) clip(x.c); narrate(st, () => { eyeT = setTimeout(() => { if (!ui.pause && v?.phase === 'eyes' && v.d.i === i) nextEye(i); }, st.see ? 5000 : 1800); });
   }
   function take(nv) {
     if (nv.gone) { store.set('seat', null); token = null; run++; close(); return home('你已經不在那個房間了。'); }
-    if (v && nv.seq < v.seq) return; const old = v; v = nv; const k = [v.phase, v.game, v.round, v.leader, v.reject, v.d?.step, v.d?.i].join();
-    if (k !== key) { if (old && old.phase !== v.phase) { mem[old.phase] = 1; store.set('read-' + old.phase, '1'); } $('#toast').classList.remove('on'); const fresh = key !== ''; key = k; ui = v.phase === 'lobby' ? { qr: ui.qr, rules: ui.rules, roles: ui.roles } : v.phase === 'eyes' ? { pause: ui.pause } : {}; document.body.classList.remove('dark'); if (fresh && v.phase !== 'night') { if (v.phase !== 'lobby' && !pad) close(); } scrollTo(0, 0);
-      if (old && v.phase === 'escaped' && (v.d.p === v.me || T())) scare(T() ? `${no(v.d.p)} 中邪了` : undefined); if (old && v.phase === 'escape') play('knock'); }
+    if (v && nv.seq < v.seq) return; const old = v, had = ONE() && old.phase !== 'lobby' && queue().length; v = nv; const k = [v.phase, v.game, v.round, v.leader, v.reject, v.d?.step, v.d?.i].join();
+    if (k !== key) { back = null; pw = null; if (had && v.phase !== 'lobby' && !queue().length && v.phase !== old.phase) back = v.phase === 'escaped' ? () => { play('knock'); setTimeout(() => { if (v?.phase === 'escaped') scare(`${no(v.d.p)} 中邪了`); }, 1500); } : () => {}; if (old && old.phase !== v.phase) { mem[old.phase] = 1; store.set('read-' + old.phase, '1'); } $('#toast').classList.remove('on'); $('#toast').textContent = ''; const fresh = key !== ''; key = k; ui = v.phase === 'lobby' ? { qr: ui.qr, rules: ui.rules, roles: ui.roles } : v.phase === 'eyes' ? { pause: ui.pause } : {}; document.body.classList.remove('dark'); if (fresh && v.phase !== 'night') { if (v.phase !== 'lobby' && !pad) close(); } scrollTo(0, 0);
+      if (old && !back && v.phase === 'escaped' && (v.d.p === v.me || T())) scare(T() ? `${no(v.d.p)} 中邪了` : undefined); if (old && !ONE() && v.phase === 'escape') play('knock'); }
     if (old && !PH() && v.phase === 'develop' && old.phase === 'develop' && v.d.shown.length > old.d.shown.length) { play('shot'); if (v.d.shown.at(-1) === 'g') play('ghost'); }
     if (old && !PH() && v.phase === 'develop' && old.phase === 'shoot' && v.d.shown.length) { play('shot'); if (v.d.shown.includes('g')) play('ghost'); }
     const my = v.phase !== 'lobby' && v.phase !== 'end' && now()[0]; if (my && !turn && old && !T() && !document.querySelector('.scare')) { play('turn'); try { navigator.vibrate?.(60); } catch {} } turn = my;
@@ -381,7 +435,7 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換�
   }
   function scare(t = '抓到你了') { if (!opt.scare) return; $('#ov').innerHTML = `<button type="button" class="scare" data-a="close" aria-label="關閉"><img src="${img('poss')}" alt=""><span>${t}</span></button>`; play('scare'); try { navigator.vibrate?.([400, 80, 600]); } catch {} }
   async function loop() { const my = ++run; let bad = 0; while (my === run && token) { try { const nv = await api.poll(code, token, v?.seq ?? -1); if (my !== run) return; if (off) { off = false; toast('連線恢復了'); } bad = 0; take(nv); } catch (e) { if (my !== run) return; if (++bad === 2) { off = true; toast('連線中斷，正在重連'); } await new Promise(r => setTimeout(r, Math.min(5000, 700 * bad))); } } }
-  document.addEventListener('visibilitychange', () => { if (document.hidden && $('#ov .idv')) close(); if (!document.hidden && token) { loop(); wake(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && $('#ov .idv')) close(); if (document.hidden && ONE()) { ps = pw = null; if (pad) close(); draw(); } if (!document.hidden && token) { loop(); wake(); } });
   const wake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
   async function send(a) { if (busy) return; busy = true; try { take(await api.act(code, token, a)); return true; } catch (e) { toast(e.message || '沒有送出，再試一次'); } finally { busy = false; } }
   function seatIn(r) { code = r.code; token = r.token; key = ''; v = null; store.set('seat', JSON.stringify({ code, token })); try { history.replaceState(null, '', '#' + code); } catch {} wake(); loop(); }
@@ -402,12 +456,23 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換�
     sub: b => { ui.sub = b.dataset.p; draw(); }, team: () => send({ type: 'team', team: ui.team, sub: ui.sub }), vote: b => send({ type: 'vote', yes: b.dataset.y === '1' }),
     how: () => book(v && v.phase !== 'lobby' ? 'now' : 'how'),
     ph: b => { ui.g[+b.dataset.i] = b.dataset.g === '1'; draw(); }, sp: () => { ui.sp = !ui.sp; draw(); }, shoot: async () => { if (!await send({ type: 'shoot', ghost: ui.g, special: !!ui.sp })) { ui.g = null; ui.sp = false; draw(); } }, bl: b => { if (!lead()) return; ui.b = +b.dataset.i; draw(); }, block: () => send({ type: 'block', i: ui.b }),
-    cp: b => { ui.c = b.dataset.p; draw(); }, cu: b => { ui.cu = b.dataset.m; ui.c = null; draw(); }, charmCheck: () => send({ type: 'charm', use: 'check', p: ui.c }), charmSave: () => send({ type: 'charm', use: 'save' }), charmSkip: () => send({ type: 'charm', use: 'skip' }), push: b => { const y = b.dataset.y === '1'; send({ type: 'charmPush', dead: y }); }, amulet: b => send({ type: 'amulet', use: b.dataset.y === '1' }), told: b => send({ type: 'charmSay', dead: b.dataset.y === '1' }),
+    cp: b => { ui.c = b.dataset.p; draw(); }, cu: b => { ui.cu = b.dataset.m; ui.c = null; draw(); }, charmCheck: () => send({ type: 'charm', use: 'check', p: ui.c }), charmSave: () => send({ type: 'charm', use: 'save' }), charmSkip: () => send({ type: 'charm', use: 'skip' }), push: b => send({ type: 'charmPush', dead: b.dataset.y === '1' }), amulet: b => send({ type: 'amulet', use: b.dataset.y === '1' }), told: b => send({ type: 'charmSay', dead: b.dataset.y === '1' }),
     dk: b => { ui.k = b.dataset.p; draw(); }, dark: () => send({ type: 'dark', p: ui.k }), hk: b => { ui.h = b.dataset.p; draw(); }, hunt: () => send({ type: 'hunt', p: ui.h }),
     fb: b => { ui.f[b.dataset.k] = b.dataset.k === 'fun' ? +b.dataset.v : b.dataset.v; draw(); }, feedback: () => send({ type: 'feedback', ...ui.f }),
     export: async () => { const t = report(); try { await navigator.clipboard.writeText(t); toast('複製好了，貼到 LINE 或給 Claude'); } catch { sheet(`<h2>試玩紀錄</h2><textarea readonly style="min-height:60vh">${h(t)}</textarea>`); } },
     opt: b => { const k = b.dataset.k; opt[k] = !opt[k]; store.set(k, opt[k] ? '1' : '0'); b.setAttribute('aria-checked', opt[k]); },
   };
+  Object.assign(A, {
+    one: async b => { const on = b.dataset.y === '1'; if (on === !!v.one) return; if (await send({ type: 'one', on }) && on) count(5); }, count: b => count(+b.dataset.n),
+    nameit: b => { const p = v.players.find(x => x.id === b.dataset.p); sheet(`<h2>${v.players.indexOf(p) + 1} 號叫什麼名字</h2><input type="text" id="pname" data-p="${p.id}" maxlength="8" autocomplete="off" aria-label="名字" value="${blank(p) ? '' : h(p.name)}">${btn('nameOk', '寫好了')}`); $('#pname').focus(); },
+    nameOk: async () => { const e = $('#pname'), name = e.value.trim(); if (!name) return close(); if (await send({ type: 'name', p: e.dataset.p, name })) close(); },
+    psMe: () => { if (ps.kind === 'night' || ps.kind === 'say') { const o = ps; askPin(o.id, r => { if (ps !== o) return; o.r = r; warm(); draw(); }); } else if (ps.kind === 'push') { const o = ps; askPin(o.id, () => { if (ps !== o) return; o.step = 'do'; draw(); }); } else { ps.step = 'do'; draw(); } },
+    psDone: () => as(ps.id, { type: 'ready' }), psBack: () => { const f = back; back = null; hello(); f?.(); draw(); eyeKey = ''; runEyes(); },
+    psId: () => askPin(ps.id, r => { pw = { r }; draw(); }), who: () => { pw = {}; draw(); }, whoIs: b => askPin(b.dataset.p, r => { pw = { r }; draw(); }), whoX: () => { pw = null; draw(); },
+    psPh: b => { ps.g[+b.dataset.i] = b.dataset.g === '1'; draw(); }, psSp: b => { ps.sp = b.dataset.y === '1'; draw(); }, psShoot: async () => { const o = ps; if (!await as(o.id, { type: 'shoot', ghost: o.g, special: !!o.sp })) { o.g = o.sp = null; draw(); } },
+    psDk: b => { ps.p = b.dataset.p; draw(); }, psDark: () => as(ps.id, { type: 'dark', p: ps.p }), psPush: b => as(ps.id, { type: 'charmPush', dead: b.dataset.y === '1' }),
+  });
+  const check = A.charmCheck; A.charmCheck = () => ONE() ? askPin(v.charm.user, check) : check(); // 只用一台平板：查的人先輸入自己的密碼，再交給對方選
   A.next = () => send({ type: 'next', at: v.phase });
   A.start = () => { if (T()) hello(); send({ type: 'start' }); };
   for (const k of ['ready', 'develop', 'again']) A[k] ??= () => send({ type: k });
@@ -418,6 +483,7 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3><p class="dim sm">有人換�
   for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, shut); document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-hold]')) e.preventDefault(); });
   document.addEventListener('input', e => { if (e.target.id === 'ftext') (ui.f ??= {}).text = e.target.value; });
   document.addEventListener('submit', e => { e.preventDefault(); if ($('#code').value) A.join(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pname') A.nameOk(); });
   document.addEventListener('toggle', e => { if (e.target.dataset?.k) ui[e.target.dataset.k] = e.target.open; }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (pad && !e.ctrlKey && !e.metaKey) { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('B'); } });
   // 重新整理或手機睡著後，回到原本的座位

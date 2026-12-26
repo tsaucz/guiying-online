@@ -3,7 +3,7 @@ import { createGame, addPlayer, act, view, upgrade, look, TABLET, RuleError } fr
 export { RuleError };
 const TRIES = 5, WAIT = 60000;
 // 會透露身分的欄位。平常不傳給手機，輸入密碼後才由 peek 給
-const HIDE = ['ghostRule', 'special', 'truth', 'liar', 'answer', 'awake', 'mates'];
+const HIDE = ['ghostRule', 'special', 'answer', 'truth', 'liar', 'awake', 'mates'];
 export class Room {
   constructor({ state, tokens, pins, master, save = () => {} } = {}) {
     this.s = state ? upgrade(state) : createGame(); this.tokens = tokens ?? {}; this.pins = pins ?? {}; this.master = /^\d{4,12}$/.test(master ?? '') ? master : null; this.save = save; this.waiters = new Set(); this.touched = Date.now();
@@ -13,12 +13,13 @@ export class Room {
   commit() { this.touched = Date.now(); this.save(this.dump()); const w = [...this.waiters]; this.waiters.clear(); w.forEach(f => f()); }
   // 任何一步出錯就整個退回，不留半套狀態
   tx(fn) { const back = structuredClone(this.s); try { fn(); } catch (e) { this.s = back; throw e; } this.commit(); }
-  join(name, table) {
+  join(name, table, by) {
     if (table && !this.s.host && !this.s.players.length) { const token = crypto.randomUUID() + crypto.randomUUID(); this.tx(() => { Object.assign(this.s, { table: true, host: TABLET }); this.s.seq++; }); this.tokens[token] = TABLET; this.save(this.dump()); return { token }; }
+    if (this.s.one && this.who(by) !== TABLET) throw new RuleError('這一桌只用平板玩，不用加入');
     const id = crypto.randomUUID().slice(0, 13), token = crypto.randomUUID() + crypto.randomUUID();
     this.tx(() => { addPlayer(this.s, id, name); this.s.seq++; });
     const live = new Set([TABLET, ...this.s.players.map(p => p.id)]); for (const t in this.tokens) if (!live.has(this.tokens[t])) delete this.tokens[t]; for (const p in this.pins) if (!live.has(p)) delete this.pins[p];
-    this.tokens[token] = id; this.save(this.dump()); return { token };
+    this.tokens[token] = id; this.save(this.dump()); return { token, id };
   }
   act(token, a) {
     const id = this.who(token); if (!id) throw new RuleError('你不在這個房間');

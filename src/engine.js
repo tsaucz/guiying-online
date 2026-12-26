@@ -247,13 +247,13 @@ const PLAY = {
   },
   charmPush(s, me, a) { // 被查的人暗中回答
     need(s.phase === 'charm' && s.d.step === 'push' && me.id === s.d.target, '現在不用回答');
-    const R = ROLES[me.role], truth = me.role === '05' ? true : isDead(me); need(typeof a.dead === 'boolean', '請選一個'); need(R.liar || a.dead === truth, '這個不能選，規則看你的身分牌');
+    const R = ROLES[me.role], truth = me.role === '05' ? true : isDead(me); need(typeof a.dead === 'boolean', '請選一個'); need(R.liar || a.dead === truth, '你的角色不能選這個，請選另一個');
     s.d.answer = a.dead; s.d.step = 'say';
   },
   charmSay(s, me, a) { // 用符咒的人公開說結果，可以說謊
     need(s.phase === 'charm' && s.d.step === 'say' && me.id === charmUser(s), '現在不能公布'); need(typeof a.dead === 'boolean', '請選一個');
     const { target, answer } = s.d; say(s, 'charm', { use: 'check', from: me.id, to: target, said: a.dead });
-    (s.notes[me.id] ??= []).push({ text: `你用符咒查過，他回答「${answer ? '是' : '不是'}」亡者`, ids: [target] });
+    (s.notes[me.id] ??= []).push({ text: `你用符咒查過，他選的是「${answer ? '亡者' : '活人'}」`, ids: [target] });
     s.charmTruth.push({ from: me.id, to: target, answer, said: a.dead }); charmDone(s, target);
   },
   dark(s, me, a) { // 逃跑階段：每個人都要選一個人，所以旁邊的人看不出誰是亡者
@@ -282,10 +282,13 @@ HOST.verdict = (s, a) => {
 HOST.seat = (s, a) => { // 照現場座位交換兩個人的號碼
   need(s.phase === 'lobby', '遊戲進行中不能換位置'); const i = s.players.findIndex(p => p.id === a.p), j = s.players.findIndex(p => p.id === a.q); need(i >= 0 && j >= 0, '請選兩個人'); [s.players[i], s.players[j]] = [s.players[j], s.players[i]];
 };
+// 只用一台平板：座位都由平板開，大家輪流傳著看。切換時座位重來
+HOST.one = (s, a) => { need(s.phase === 'lobby', '遊戲進行中不能換'); need(s.table, '要先用平板開桌'); need(typeof a.on === 'boolean', '請選一個'); if (!!s.one === a.on) return; s.one = a.on; s.players = []; };
+HOST.name = (s, a) => { need(s.phase === 'lobby' && s.one, '現在不能改名字'); const p = P(s, a.p), x = cleanName(a.name); need(p && x, '請輸入名字'); need(!s.players.some(q => q !== p && q.name === x), '這個名字有人用了，換一個'); p.name = x; };
 // 平板代替誰操作：公開的動作由平板按，要保密的動作一律在自己的手機
 const hunter = s => s.players.find(p => p.role === '19');
 const FOR = { eyes: s => s.players[0], team: s => P(s, s.leader), block: s => P(s, s.leader), develop: s => P(s, s.leader), amulet: s => P(s, s.leader), next: s => P(s, s.leader), charm: s => P(s, charmUser(s)), charmSay: s => P(s, charmUser(s)), hunt: hunter };
-const steps = s => eyeSteps(rolesFor(s, s.players.length), s.players.findIndex(p => p.id === s.firstLeader) + 1);
+const steps = s => eyeSteps(rolesFor(s, s.players.length), s.players.findIndex(p => p.id === s.firstLeader) + 1, s.one);
 // 默認階段：這一步輪到你睜眼的話，看得到誰
 export function look(s, id) {
   need(s.phase === 'eyes', '現在不是默認階段'); const me = P(s, id), see = steps(s)[s.d.i].see; need(me, '你不在這個房間');
@@ -317,7 +320,7 @@ export function act(s, id, a) {
 export function view(s, id) {
   const me = P(s, id), n = s.players.length, over = s.phase === 'end', playing = s.phase !== 'lobby';
   const v = {
-    phase: s.phase, seq: s.seq, me: id, table: !!s.table, host: s.host, game: s.game, rules: s.rules, n,
+    phase: s.phase, seq: s.seq, me: id, table: !!s.table, one: !!s.one, host: s.host, game: s.game, rules: s.rules, n,
     players: s.players.map(p => ({ id: p.id, name: p.name, open: !!p.open, ...(over ? { role: p.role } : {}) })),
     roles: rolesFor(s, Math.max(5, n)), sizes: sizesFor(s, Math.max(5, n)), rolesProblem: rolesProblem(rolesFor(s, Math.max(5, n)), n, s.rules),
   };
