@@ -8,4 +8,4 @@ async function call(path, body, ms = 32000) {
 startUI({
   create: name => call('/api/create', { name }), join: async (code, name) => ({ ...await call(`/api/${code}/join`, { name }), code }), act: (code, token, action) => call(`/api/${code}/act`, { token, action }, 12000), poll: (code, token, seq) => call(`/api/${code}/poll`, { token, seq }),
   qr: t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); },
-}, n => `/img/${n}.jpg`);
+}, n => `/img/${n.includes(".") ? n : n + ".jpg"}`);
