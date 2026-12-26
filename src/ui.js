@@ -169,7 +169,7 @@ ${isHost() && !api.solo ? btn('export', `複製試玩紀錄（${v.fedCount} 份�
   // 角色卡先整批載好，再用記憶體裡的圖顯示：不會等圖，網路紀錄也看不出是哪一張
   const cards = {};
   const warm = () => v.roles.forEach(async r => { if (cards[r] !== undefined) return; cards[r] = null; for (let i = 0; i < 4; i++) { try { const q = await fetch(img(`c${r}.webp`)); if (!q.ok) throw 0; cards[r] = URL.createObjectURL(await q.blob()); return; } catch { await new Promise(z => setTimeout(z, 1500)); } } delete cards[r]; });
-  let pad = null, pinOk = null;
+  let pad = null, pinOk = null, asking = false;
   // 密碼鍵盤。mode：enter 輸入、set 第一次設、new 改密碼。畫面對每個人都一樣
   function drawPad() {
     const P = pad, t = P.mode === 'enter' ? '輸入密碼' : P.first ? '再按一次' : P.mode === 'new' ? '設新的 4 位數密碼' : '設一組 4 位數密碼', n = P.val.length;
@@ -177,14 +177,14 @@ ${isHost() && !api.solo ? btn('export', `複製試玩紀錄（${v.fedCount} 份�
   }
   const openPad = mode => { pad = { mode, val: '', old: pinOk }; drawPad(); };
   function press(k) {
-    const P = pad; if (!P || busy) return; P.msg = ''; if (k === 'C') P.val = ''; else if (k === 'B') P.val = P.val.slice(0, -1); else if (P.val.length < (P.mode === 'enter' ? 12 : 4)) P.val += k;
+    const P = pad; if (!P || P.wait) return; P.msg = ''; if (k === 'C') P.val = ''; else if (k === 'B') P.val = P.val.slice(0, -1); else if (P.val.length < (P.mode === 'enter' ? 12 : 4)) P.val += k;
     if (P.mode !== 'enter' && P.val.length === 4) { if (!P.first) { P.first = P.val; P.val = ''; } else if (P.first === P.val) return unlock(); else Object.assign(P, { first: null, val: '', msg: '兩次不一樣，重新設一次' }); }
     drawPad();
   }
   async function unlock() {
-    if (busy) return; busy = true; const P = pad;
+    if (asking) return; asking = true; const P = pad; if (P) P.wait = true;
     try { const r = P?.mode === 'new' ? await api.peek(code, token, P.old, P.val) : await api.peek(code, token, P?.val); if (pad !== P) return; pinOk = P?.val ?? null; pad = null; ui.seen = true; draw(); identity(r); if (P?.mode === 'new') toast('密碼改好了'); }
-    catch (e) { if (P && pad === P) { Object.assign(P, { val: '', first: null, msg: e.message || '連不上，再試一次' }); drawPad(); } else toast(e.message || '連不上，再試一次'); } finally { busy = false; }
+    catch (e) { if (P && pad === P) { Object.assign(P, { wait: false, val: '', first: null, msg: e.message || '連不上，再試一次' }); drawPad(); } else toast(e.message || '連不上，再試一次'); } finally { asking = false; }
   }
   function identity(r) {
     const s = r.self, R = ROLES[s.role], D = s.camp === 'D', names = a => `<div class="names">${a.map(i => `<b>${nm(i)}</b>`).join('')}</div>`;
