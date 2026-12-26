@@ -2,7 +2,7 @@
 import {createRequire} from 'node:module';const {chromium}=createRequire(import.meta.url)('playwright');
 const URL=process.argv[2]||'http://localhost:8787',N=+(process.argv[3]||5),opts=(process.argv[4]||'').split(','),shot=process.argv[5];
 const b=await chromium.launch(),errs=[],pages=[];const seen=new Set();
-for(let i=0;i<N;i++){const c=await b.newContext({viewport:{width:390,height:780},deviceScaleFactor:1});await c.route(/fonts\./,r=>r.abort());const p=await c.newPage();p.on('response',async r=>{if(r.status()>=400)errs.push(r.status()+await r.text())});p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()=='error'&&!/ERR_FAILED/.test(m.text())&&errs.push(m.text()));p.setDefaultTimeout(8000);pages.push(p)}
+for(let i=0;i<N;i++){const c=await b.newContext({viewport:{width:390,height:780},deviceScaleFactor:1});await c.route(/fonts\./,r=>r.abort());const p=await c.newPage();p.on('response',async r=>{if(r.status()>=400){const t=await r.text();if(!/看你的身分牌|專屬卡現在/.test(t))errs.push(r.status()+t)}});p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()=='error'&&!/ERR_FAILED|status of 400/.test(m.text())&&errs.push(m.text()));p.setDefaultTimeout(8000);pages.push(p)}
 const snap=async(p,n)=>{if(shot&&!seen.has(n)){seen.add(n);await p.waitForTimeout(n.startsWith('dev')?3000:250);await p.screenshot({path:`${shot}/${n}.png`})}};
 await pages[0].goto(URL);await pages[0].fill('#name','房主');await snap(pages[0],'home');await pages[0].click('[data-a=create]');await pages[0].waitForSelector('.code b');
 const code=(await pages[0].textContent('.code b')).trim();
@@ -11,8 +11,8 @@ const h=pages[0];if(opts.includes('digital')){await h.click('[data-m=digital]');
 if(opts.includes('cards')){await h.click('details[data-k=roles] summary');for(const r of ['06','02','04','03']){await h.click(`[data-r="${r}"]`);await h.waitForTimeout(150)}await h.click('details[data-k=roles] summary');}
 await snap(h,'lobby');await h.waitForFunction(()=>!document.querySelector('[data-a=start]')?.disabled);await h.click('[data-a=start]');
 const tall={};const t0=Date.now();let done=false,games=0;const acts=async(p,i)=>{ // 回傳是否做了事
- return p.evaluate(()=>{const q=s=>[...document.querySelectorAll(s)].filter(x=>!x.disabled),go=x=>{if(x){x.click();return x.dataset.a}};const T=document.querySelector('main')?.innerText||'';
-  if(q('.scare').length)return go(q('.scare')[0]);if(q('#ov .x').length)return go(q('#ov .x')[0]);
+ return p.evaluate(()=>{const r0=a=>a[Math.floor(Math.random()*a.length)],q=s=>[...document.querySelectorAll(s)].filter(x=>!x.disabled),go=x=>{if(x){x.click();return x.dataset.a}};const T=document.querySelector('main')?.innerText||'';
+  if(q('.pad').length){const n=document.querySelectorAll('.dots .on').length,u=q('[data-a=unlock]')[0];return go(u&&n>=4?u:q('[data-a=key][data-k="1"]')[0])}if(document.querySelector('#toast.on')&&q('[data-a=ph]').length&&document.querySelector('.foot .btn:not(:disabled)')&&Math.random()<.6)return go(r0(q('[data-a=ph]')));if(q('.scare').length)return go(q('.scare')[0]);if(q('#ov .x').length)return go(q('#ov .x')[0]);
   const f=q('.foot .btn')[0];if(f&&!['again','leave'].includes(f.dataset.a))return go(f);
   if(document.querySelector('.stage [data-a=id]')&&!document.querySelector('[data-a=ready]:not(:disabled)')&&document.querySelector('[data-a=ready]'))return go(q('.stage [data-a=id]')[0]);
   const r=a=>a[Math.floor(Math.random()*a.length)];

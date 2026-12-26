@@ -9,9 +9,9 @@ const page = (boot, solo) => `<!DOCTYPE html>
 fs.rmSync('dist', { recursive: true, force: true });
 const put = (dir, files) => { fs.mkdirSync(dir, { recursive: true }); files.forEach(f => fs.copyFileSync('src/' + f, `${dir}/${f}`)); };
 const pub = 'dist/online/public';
-put(pub, ['style.css', 'ui.js', 'config.js', 'boot-net.js', 'qr.js']); fs.writeFileSync(pub + '/index.html', page('boot-net.js')); fs.cpSync('img', pub + '/img', { recursive: true });
+put(pub, ['style.css', 'ui.js', 'config.js', 'stories.js', 'boot-net.js', 'qr.js']); fs.writeFileSync(pub + '/index.html', page('boot-net.js')); fs.cpSync('img', pub + '/img', { recursive: true });
 put('dist/online', ['config.js', 'engine.js', 'bot.js', 'room.js', 'server-core.js', 'worker.js']); fs.copyFileSync('src/node.js', 'dist/online/server.mjs'); fs.writeFileSync('dist/online/package.json', '{"type":"module","private":true}');
 // 單人版放在受限的頁面框裡，模組載入可能被擋，所以依序接成一支普通腳本
 put('dist/solo', ['style.css']);
-fs.writeFileSync('dist/solo/app.js', '{\n' + ['config', 'engine', 'bot', 'room', 'ui', 'boot-solo'].map(f => `/* ===== ${f}.js ===== */\n` + fs.readFileSync(`src/${f}.js`, 'utf8').replace(/^import .*$/gm, '').replace(/^export \{.*$/gm, '').replace(/^export /gm, '')).join('\n') + '\n}\n');
+fs.writeFileSync('dist/solo/app.js', '{\n' + ['config', 'stories', 'engine', 'bot', 'room', 'ui', 'boot-solo'].map(f => `/* ===== ${f}.js ===== */\n` + fs.readFileSync(`src/${f}.js`, 'utf8').replace(/^import .*$/gm, '').replace(/^export \{.*$/gm, '').replace(/^export /gm, '')).join('\n') + '\n}\n');
 fs.writeFileSync('dist/solo/index.html', page('app.js', true).replace(' type="module"', '')); fs.cpSync('img', 'dist/solo/img', { recursive: true });

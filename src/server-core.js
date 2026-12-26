@@ -5,6 +5,7 @@ export async function roomApi(room, op, b) {
   try {
     if (op === 'join') return json(room.join(b.name));
     if (op === 'act') { room.act(b.token, b.action); return json(room.view(b.token)); }
+    if (op === 'peek') return json(room.peek(b.token, b.pin, b.next));
     if (op === 'poll') return json(await room.poll(b.token, b.seq));
     return json({ error: '找不到' }, 404);
   } catch (e) { if (e instanceof RuleError) return json({ error: e.message }, 400); console.error(e); return json({ error: '伺服器出錯，再試一次' }, 500); }

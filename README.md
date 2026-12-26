@@ -7,3 +7,4 @@
 - `npm test`：用電腦跑完整局並檢查秘密不外洩（不能當平衡證據）
 - `npm start`：在自己的電腦上跑，開 http://localhost:8787
 - 推上 `main` 後，Cloudflare 會自動部署（`npx wrangler deploy`）
+- 身分牌萬用碼：伺服器的機密設定 `MASTER_PIN`（6～12 位數字），不要寫進程式碼。沒設定就沒有萬用碼

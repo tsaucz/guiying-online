@@ -1,5 +1,6 @@
 // 玩家畫面。資料只來自 api（伺服器或單機），這裡不放任何規則判斷以外的秘密。
 import { ROLES, CARDS, PLACES, TABLE } from './config.js';
+import { STORIES } from './stories.js';
 export function startUI(api, img) {
   const $ = q => document.querySelector(q), app = $('#app'), h = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const store = { get(k) { try { return localStorage.getItem('gysl-' + k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('gysl-' + k) : localStorage.setItem('gysl-' + k, v); } catch {} } };
@@ -84,7 +85,7 @@ ${pol && n <= 7 ? sw('rule', 'min3', R.min3, '每次至少 3 人上車', '原表
       case 'develop': return d.full ? nx(v.rules.mode === 'digital' ? '照片出來了' : '照片出完了') : L ? [true, '按紅色快門'] : [false, `等隊長 ${nm(v.leader)} 按快門`];
       case 'amulet': return L ? [true, '用護身符擋掉這張嗎？'] : [false, `等隊長 ${nm(v.leader)} 決定護身符`];
       case 'result': { const x = v.history.at(-1); return nx(x.result === 'ghost' ? '這一場拍到鬼' : x.saved ? '護身符擋掉了' : x.result === 'void' ? '重拍，這一場不算' : '這一場正常'); }
-      case 'charm': { const U = v.charm.user; return d.step === 'push' ? d.target === v.me ? [true, `${nm(U)} 問：你是亡者嗎？`] : [false, `等 ${nm(d.target)} 回答符咒`] : U === v.me ? [true, d.step === 'say' ? `他回答「${d.answer ? '是' : '不是'}」。你要怎麼說？` : '符咒用在誰身上？'] : [false, `等 ${nm(U)} ${d.step === 'say' ? '說結果' : '用符咒'}`]; }
+      case 'charm': { const U = v.charm.user; return d.step === 'push' ? d.target === v.me ? [true, `${nm(U)} 問：你是亡者嗎？`] : [false, `等 ${nm(d.target)} 回答符咒`] : U === v.me ? [true, d.step === 'say' ? '看答案，再公開說結果' : '符咒用在誰身上？'] : [false, `等 ${nm(U)} ${d.step === 'say' ? '說結果' : '用符咒'}`]; }
       case 'escape': return d.mine ? [false, `${wait(rest(d.done))} 選人`] : [true, '選一個人，別讓旁邊看到'];
       case 'escaped': return nx(v.d.p === v.me ? '你中邪了' : `${nm(v.d.p)} 中邪了`);
       case 'hunt': return d.hunter === v.me ? [true, '誰是驅魔少女？'] : [false, `等 ${nm(d.hunter)} 指認驅魔少女`];
@@ -141,12 +142,12 @@ ${pol && n <= 7 ? sw('rule', 'min3', R.min3, '每次至少 3 人上車', '原表
       if (d.step === 'pick' && me) return [`<div class="mid duo">${prop('talisman', 'fu', '符咒')}${pol ? `<div class="use"><button type="button" class="vt ${m === 'check' ? 'on' : ''}" data-a="cu" data-m="check" aria-pressed="${m === 'check'}" ${d.targets.length ? '' : 'disabled'}>查一個人</button><button type="button" class="vt ${m === 'save' ? 'on' : ''}" data-a="cu" data-m="save" aria-pressed="${m === 'save'}" ${d.save ? '' : 'disabled'}>${d.save ? `救 ${nm(v.possessed)}` : '救中邪的人'}</button></div>` : ''}</div>${seats(p => { const o = m === 'check' && d.targets.includes(p.id); return m === 'check' ? { act: 'cp', cls: ui.c === p.id ? 'on' : o ? '' : 'off', dis: !o, card: ui.c === p.id ? small('talisman') : '' } : { cls: p.id === v.possessed ? 'on' : 'off', card: p.id === v.possessed ? small('talisman') : '' }; })}`,
         m === 'save' ? btn('charmSave', '救他', { dis: !d.save }) : btn('charmCheck', '查他', { dis: !ui.c }), '<button type="button" class="tx" data-a="charmSkip">這次不用</button>'];
       if (d.step === 'push' && t === v.me) return [duo(vt('push', 1, '是') + vt('push', 0, '不是')), ''];
-      if (d.step === 'say' && me) return [duo(vt('told', 1, '說他是亡者') + vt('told', 0, '說他不是')), ''];
+      if (d.step === 'say' && me) return [duo('<button type="button" class="vt y" data-a="id">看答案</button>' + vt('told', 1, '說他是亡者') + vt('told', 0, '說他不是')), ''];
       return [fu + S1, ''];
     },
     escape() {
       const d = v.d, mine = d.mine; document.body.classList.add('dark');
-      return [`<div class="mid"><span class="card1 nite">${prop('back-ph')}</span></div>${seats(p => { const ok = v.team.includes(p.id), w = d.awake ? d.mates.filter(m => m[1] === p.id).map(m => m[0]) : []; return { act: 'dk', tic: false, cls: (mine ?? ui.k) === p.id ? 'on' : ok ? '' : 'off', dis: !!mine || !ok, note: w.length ? `${list(w)} 選` : undefined }; })}`, mine ? '' : btn('dark', '就選他', { dis: !ui.k })];
+      return [`<div class="mid"><span class="card1 nite">${prop('back-ph')}</span></div>${seats(p => { const ok = v.team.includes(p.id); return { act: 'dk', tic: false, cls: (mine ?? ui.k) === p.id ? 'on' : ok ? '' : 'off', dis: !!mine || !ok }; })}`, mine ? '' : btn('dark', '就選他', { dis: !ui.k })];
     },
     escaped() { return [`<div class="mid"><span class="card1 pc"><img src="${img('poss')}" alt="中邪：一隻蒼白的手蓋在另一隻手上"><b>中邪</b></span></div>${seats(p => ({ cls: p.id === v.d.p ? 'on' : '' }))}`, nextBtn('下一場')]; },
     hunt() {
@@ -164,11 +165,34 @@ ${isHost() && !api.solo ? btn('export', `複製試玩紀錄（${v.fedCount} 份�
 
   /* ---------- 蓋在上面的頁面 ---------- */
   function sheet(html, cls = '') { const o = $('#ov'); o.innerHTML = `<div class="ov ${cls}"><div><button type="button" class="x" data-a="close">關閉</button>${html}</div></div>`; o.querySelector('.x').focus({ preventScroll: true }); }
-  const close = () => { $('#ov').innerHTML = ''; };
-  const BOARD = { '30': [245, 601, 328, 229], '05': [251, 497, 318, 251], '06': [251, 532, 318, 233], '08': [259, 585, 301, 231], '13': [238, 727, 335, 235] };
-  function identity() {
-    const s = v.self, R = ROLES[s.role], b = BOARD[s.role] ?? [246, 600, 327, 230];
-    sheet(`<div class="idc"><img src="${img('a' + s.role)}" alt="${R.name}的試鏡照"><div class="nm" style="left:${b[0] / 8.15}%;top:${(b[1] - 14) / 10.87}%;width:${b[2] / 8.15}%;height:${b[3] / 10.87}%"><small>No. ${s.role}</small>${R.name.replace(' ', '<br>').replace('金牌主', '金牌<br>主')}</div></div><p style="text-align:center"><span class="tag ${s.camp}">${s.camp === 'D' ? '亡者' : '活人'}</span></p><p>${R.text}</p>${s.camp === 'D' ? '<p class="dim">亡者要三次拍到鬼，或在最後認出驅魔少女。</p>' : '<p class="dim">活人要拍到三張正常照片，而且驅魔少女不能被厲鬼認出來。</p>'}${s.notes.map(n => `<div><h3>${n.text}</h3>${n.ids.length ? `<div class="names">${n.ids.map(i => `<b>${nm(i)}</b>`).join('')}</div>` : ''}${n.hidden ? '<p class="dim sm" style="margin-top:6px">場上還有一個無影鬼，你看不到。</p>' : ''}</div>`).join('')}${s.card ? `<p class="say">你有一張專屬卡：${CARDS[s.card].name}。上車拍照時可以偷偷多放進去。</p>` : ''}${btn('close', '蓋回去')}`);
+  const close = () => { $('#ov').innerHTML = ''; pad = pinOk = null; };
+  // 角色卡先整批載好，再用記憶體裡的圖顯示：不會等圖，網路紀錄也看不出是哪一張
+  const cards = {};
+  const warm = () => v.roles.forEach(async r => { if (cards[r] !== undefined) return; cards[r] = null; for (let i = 0; i < 4; i++) { try { const q = await fetch(img(`c${r}.webp`)); if (!q.ok) throw 0; cards[r] = URL.createObjectURL(await q.blob()); return; } catch { await new Promise(z => setTimeout(z, 1500)); } } delete cards[r]; });
+  let pad = null, pinOk = null;
+  // 密碼鍵盤。mode：enter 輸入、set 第一次設、new 改密碼。畫面對每個人都一樣
+  function drawPad() {
+    const P = pad, t = P.mode === 'enter' ? '輸入密碼' : P.first ? '再按一次' : P.mode === 'new' ? '設新的 4 位數密碼' : '設一組 4 位數密碼', n = P.val.length;
+    sheet(`<div class="pad"><h2>${t}</h2><p class="dots" role="status" aria-label="已輸入 ${n} 位">${Array.from({ length: Math.max(4, n) }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</p><p class="msg" role="alert">${P.msg ?? ''}</p><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'B'].map(k => `<button type="button" data-a="key" data-k="${k}" ${k === 'C' ? 'aria-label="清除"' : k === 'B' ? 'aria-label="刪一位"' : ''}>${k === 'C' ? '清除' : k === 'B' ? '⌫' : k}</button>`).join('')}</div>${P.mode === 'enter' ? btn('unlock', '打開', { dis: n < 4 }) + (v.master ? '<p class="dim">忘記密碼可以用萬用碼。</p>' : '') : '<p class="dim">每次看身分牌都要輸入，別讓旁邊看到。</p>'}</div>`);
+  }
+  const openPad = mode => { pad = { mode, val: '', old: pinOk }; drawPad(); };
+  function press(k) {
+    const P = pad; if (!P || busy) return; P.msg = ''; if (k === 'C') P.val = ''; else if (k === 'B') P.val = P.val.slice(0, -1); else if (P.val.length < (P.mode === 'enter' ? 12 : 4)) P.val += k;
+    if (P.mode !== 'enter' && P.val.length === 4) { if (!P.first) { P.first = P.val; P.val = ''; } else if (P.first === P.val) return unlock(); else Object.assign(P, { first: null, val: '', msg: '兩次不一樣，重新設一次' }); }
+    drawPad();
+  }
+  async function unlock() {
+    if (busy) return; busy = true; const P = pad;
+    try { const r = P?.mode === 'new' ? await api.peek(code, token, P.old, P.val) : await api.peek(code, token, P?.val); if (pad !== P) return; pinOk = P?.val ?? null; pad = null; ui.seen = true; draw(); identity(r); if (P?.mode === 'new') toast('密碼改好了'); }
+    catch (e) { if (P && pad === P) { Object.assign(P, { val: '', first: null, msg: e.message || '連不上，再試一次' }); drawPad(); } else toast(e.message || '連不上，再試一次'); } finally { busy = false; }
+  }
+  function identity(r) {
+    const s = r.self, R = ROLES[s.role], D = s.camp === 'D', names = a => `<div class="names">${a.map(i => `<b>${nm(i)}</b>`).join('')}</div>`;
+    const now = r.answer != null ? `<p class="say">${nm(r.target)} 回答「${r.answer ? '是' : '不是'}」亡者。只有你知道，你可以照實說，也可以說謊。</p>` : r.mates?.length ? `<div><h3>同伴選了誰</h3>${r.mates.map(m => `<p>${nm(m[0])} 選 ${nm(m[1])}</p>`).join('')}</div>` : '';
+    sheet(`${now}<div class="idc"><img src="${cards[s.role] || img(`c${s.role}.webp`)}" alt="${R.name}的身分牌"></div><h2 class="idn"><small>No. ${s.role}</small>${R.name}<span class="tag ${s.camp}">${D ? '亡者' : '活人'}</span></h2>
+<div><h3>能力</h3><p>${R.text}</p></div><div><h3>怎麼贏</h3><p>${D ? '三次拍到鬼，或在最後認出驅魔少女。' : '拍到三次正常照片，而且驅魔少女不能被厲鬼認出來。'}</p></div>${s.notes.map(n => `<div><h3>${n.text}</h3>${n.ids.length ? names(n.ids) : ''}${n.hidden ? '<p class="dim sm" style="margin-top:6px">場上還有一個無影鬼，你看不到。</p>' : ''}</div>`).join('')}${s.card ? `<div><h3>專屬卡：${CARDS[s.card].name}</h3><p>${CARDS[s.card].text}上車拍照時可以偷偷多放進去，整局一次。</p></div>` : ''}
+<div><h3>你的故事</h3><p class="say">${STORIES[s.role]}</p></div>${btn('close', '蓋回去')}${api.solo ? '' : '<button type="button" class="tx" data-a="newpin">改密碼</button>'}`, 'idv');
+    const im = $('#ov .idc img'); im.addEventListener('error', () => { im.src = img(`c${s.role}.webp`) + '?again'; }, { once: true });
   }
 
   /* ---------- 說明小冊：這一步、怎麼玩、角色、紀錄、設定 ---------- */
@@ -186,7 +210,7 @@ ${isHost() && !api.solo ? btn('export', `複製試玩紀錄（${v.fedCount} 份�
   function pNow() {
     const d = v.d ?? {}, pol = v.rules.mode === 'polaroid', many = v.size + 1, keepTxt = v.rules.keep === 'none' ? '' : `，洗出 ${v.size} 張，留 1 張在相機裡`, x = v.history?.at(-1), big = !!v.charm?.holder;
     const T = {
-      night: ['看身分', ['找個沒人看得到螢幕的角度再翻開身分牌。', '大部分人是活人，有幾個是亡者混進來的。活人要拍到三次正常；亡者要讓大家三次拍到鬼。', '忘了可以隨時點左下角的身分牌再看。']],
+      night: ['看身分', ['找個沒人看得到螢幕的角度再翻開身分牌。', '大部分人是活人，有幾個是亡者混進來的。活人要拍到三次正常；亡者要讓大家三次拍到鬼。', api.solo ? '忘了可以隨時點左下角的身分牌再看。' : '第一次翻開要設一組 4 位數密碼。之後點左下角的身分牌，輸入密碼就能再看。']],
       team: ['隊長選人', [`隊長點圓片發車票，這一場派 ${v.size} 個人上車拍照。隊長是旁邊放著場記板的人。`, v.mustLead ? '這一局設定隊長一定要上車。' : '再點一次就收回車票。隊長也可以不發給自己。', v.subOn && !v.mustLead && `隊長不上車的話，要指定車上一個人替他放照片。那一次一共 ${many} 張${keepTxt}。`, v.possessed && `${nm(v.possessed)} 中邪了，不能上車。輪到他當隊長時還是可以選人。`, v.reject >= v.maxReject ? `已經流標 ${v.reject} 次，這一隊不投票，直接出發。` : v.reject ? `已經流標 ${v.reject} 次。連續流標 ${v.maxReject} 次，下一隊直接出發。` : '車上有亡者，就可能拍到鬼。大家先討論。', v.need > 1 && '這一場要兩張靈異照片才算拍到鬼。']],
       vote: ['投票', ['拿到車票的人就是這次的名單。全部投完才會一起公開，開票前可以改。', '超過一半投「出發」才上車。沒過就換下一位隊長。覺得名單裡有亡者，就投反對。', v.d?.sub && `隊長 ${nm(v.leader)} 不上車，照片由 ${nm(v.d.sub)} 代放，一共 ${many} 張${v.keeping ? '，留 1 張不洗' : ''}。`]],
       voted: ['開票', [`${d.yes} 票出發，${v.n - d.yes} 票反對。圓片旁邊的牌是每個人投的。`]],
@@ -196,7 +220,7 @@ ${isHost() && !api.solo ? btn('export', `複製試玩紀錄（${v.fedCount} 份�
       amulet: ['護身符', ['由這一場的隊長決定，大家可以給意見。用了就擋掉這張靈異照片，這一場改算正常' + (pol && v.rules.possess ? '，也不會有人中邪。' : '。'), '整局只能用一次，只有第 3、4、5 場能用，而且只擋得掉一張。']],
       result: ['結果', !x ? [] : [x.result === 'void' ? '相機裡剩下的照片全部翻開。換下一位隊長，同一個地點再拍一次。' : x.result === 'ghost' ? `出現 ${x.ghosts} 張靈異照片，算一次拍到鬼。${x.ghosts > 1 && v.amulet && !v.amulet.used && x.round >= 2 ? '護身符只擋得掉一張，所以這次擋不住。' : ''}` : x.saved ? `隊長 ${nm(x.leader)} 用掉護身符，靈異照片不算。` : x.ghosts ? `洗出 ${x.ghosts} 張靈異照片，這一場要 ${x.need} 張才算。` : '洗出來的照片都沒有拍到人。', x.result === 'ghost' && v.possessed && v.possessLong && pol && `${nm(v.possessed)} 還在中邪。沒有先用符咒救他，亡者這次就不能再選人。`, v.blackoutNext && '電閘被拉下了。下一場不能用專屬卡，也不能用符咒查人。', '先到三次就分勝負。']],
       charm: ['符咒', [`還有 ${v.charm?.left} 張，現在由 ${nm(v.charm?.user)} 決定。一張只能選一種用法：查一個人是不是亡者${pol ? '，或救一個中邪的人' : ''}。`, '被查的人只讓拿符咒的人看到答案。拿符咒的人再公開說結果，他可以說謊。', big ? '用了之後，使用權會交給那個人。拿過符咒的人不能再被查。' : '整局只有這一張，由當回合的隊長決定。']],
-      escape: ['逃跑', ['每次拍到鬼，亡者會讓一個剛才上車的人中邪。亡者選最多的那個人會中邪。', '每個人都要選，這樣旁邊的人看不出誰是亡者。活人選自己最懷疑的，結束後才公開。']],
+      escape: ['逃跑', ['每次拍到鬼，亡者會讓一個剛才上車的人中邪。亡者選最多的那個人會中邪。', '亡者可以打開身分牌，看同伴選了誰。每個人都要選，這樣旁邊的人看不出誰是亡者。活人選自己最懷疑的，結束後才公開。']],
       escaped: ['中邪', [`${v.possessLong ? '用符咒解除之前都不能上車' : '下一次拍照不能上車'}，但還是可以討論、投票。`, '輪到中邪的人當隊長時，可以選人，只是要指定別人替他放照片。']],
       hunt: ['抓交替', ['活人拍到三次正常，還差一關。厲鬼老闆娘要指認誰是驅魔少女，指中，亡者逆轉獲勝。', '亡者可以公開討論。活人可以演戲，混淆他們。']],
       end: ['結束', ['「紀錄」裡可以看到每張照片是誰放的。']],
@@ -251,24 +275,24 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3>${api.solo ? '' : `<p class=
   function take(nv) {
     if (nv.gone) { store.set('seat', null); token = null; run++; close(); return home('你已經不在那個房間了。'); }
     if (v && nv.seq < v.seq) return; const old = v; v = nv; const k = [v.phase, v.game, v.round, v.leader, v.reject, v.d?.step].join();
-    if (k !== key) { if (old && old.phase !== v.phase) { mem[old.phase] = 1; store.set('read-' + old.phase, '1'); } $('#toast').classList.remove('on'); const fresh = key !== ''; key = k; ui = v.phase === 'lobby' ? { qr: ui.qr, rules: ui.rules, roles: ui.roles } : {}; document.body.classList.remove('dark'); if (fresh && v.phase !== 'night') { if (v.phase !== 'lobby') close(); } scrollTo(0, 0);
+    if (k !== key) { if (old && old.phase !== v.phase) { mem[old.phase] = 1; store.set('read-' + old.phase, '1'); } $('#toast').classList.remove('on'); const fresh = key !== ''; key = k; ui = v.phase === 'lobby' ? { qr: ui.qr, rules: ui.rules, roles: ui.roles } : {}; document.body.classList.remove('dark'); if (fresh && v.phase !== 'night') { if (v.phase !== 'lobby' && !pad) close(); } scrollTo(0, 0);
       if (old && v.phase === 'escaped' && v.d.p === v.me) scare(); if (old && v.phase === 'escape') play('knock'); }
     if (old && v.phase === 'develop' && old.phase === 'develop' && v.d.shown.length > old.d.shown.length) { play('shot'); if (v.d.shown.at(-1) === 'g') play('ghost'); }
     if (old && v.phase === 'develop' && old.phase === 'shoot' && v.d.shown.length) { play('shot'); if (v.d.shown.includes('g')) play('ghost'); }
     const my = v.phase !== 'lobby' && v.phase !== 'end' && now()[0]; if (my && !turn && old && !document.querySelector('.scare')) { play('turn'); try { navigator.vibrate?.(60); } catch {} } turn = my;
-    draw();
+    if (v.phase !== 'lobby') warm(); draw();
   }
   function scare() { if (!opt.scare) return; $('#ov').innerHTML = `<button type="button" class="scare" data-a="close" aria-label="關閉"><img src="${img('poss')}" alt=""><span>抓到你了</span></button>`; play('scare'); try { navigator.vibrate?.([400, 80, 600]); } catch {} }
   async function loop() { const my = ++run; let bad = 0; while (my === run && token) { try { const nv = await api.poll(code, token, v?.seq ?? -1); if (my !== run) return; if (off) { off = false; toast('連線恢復了'); } bad = 0; take(nv); } catch (e) { if (my !== run) return; if (++bad === 2) { off = true; toast('連線中斷，正在重連'); } await new Promise(r => setTimeout(r, Math.min(5000, 700 * bad))); } } }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && token) { loop(); wake(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && $('#ov .idv')) close(); if (!document.hidden && token) { loop(); wake(); } });
   const wake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
-  async function send(a) { if (busy) return; busy = true; try { take(await api.act(code, token, a)); } catch (e) { toast(e.message || '沒有送出，再試一次'); } finally { busy = false; } }
+  async function send(a) { if (busy) return; busy = true; try { take(await api.act(code, token, a)); return true; } catch (e) { toast(e.message || '沒有送出，再試一次'); } finally { busy = false; } }
   async function enter(fn) { const name = $('#name').value.trim(); if (!name) return toast('先輸入你的名字'); if (busy) return; busy = true; store.set('name', name); try { const r = await fn(name); code = r.code; token = r.token; key = ''; v = null; if (!api.solo) { store.set('seat', JSON.stringify({ code, token })); try { history.replaceState(null, '', '#' + code); } catch {} } wake(); loop(); } catch (e) { toast(e.message || '連不上，再試一次'); } finally { busy = false; } }
   const A = {
     create: () => enter(n => api.create(n)), join: () => { const c = $('#code').value.replace(/\D/g, ''); if (c.length !== 5) return toast('房號是 5 位數字'); enter(n => api.join(c, n)); }, solo: () => enter(n => api.create(n, ui.cnt ?? 7)),
     cnt: b => { ui.cnt = +b.dataset.n; $('#cnt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); },
     copy: async () => { try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: '鬼影實錄', text: `來玩《鬼影實錄》，房號 ${code}`, url: link() }); else { await navigator.clipboard.writeText(link()); toast('連結複製好了'); } } catch (e) { if (e.name !== 'AbortError') toast(link()); } },
-    qr: () => { ui.qr = !ui.qr; draw(); }, id: () => { ui.seen = true; draw(); identity(); }, rec: () => book('rec'), rd: b => { book('rec'); document.getElementById('r' + b.dataset.i)?.scrollIntoView({ block: 'start' }); }, tab: b => book(b.dataset.t, true), close, ab: () => { ui.ab = true; book('set'); },
+    qr: () => { ui.qr = !ui.qr; draw(); }, id: () => api.solo ? unlock() : openPad(v.pin ? 'enter' : 'set'), key: b => press(b.dataset.k), unlock, newpin: () => openPad('new'), rec: () => book('rec'), rd: b => { book('rec'); document.getElementById('r' + b.dataset.i)?.scrollIntoView({ block: 'start' }); }, tab: b => book(b.dataset.t, true), close, ab: () => { ui.ab = true; book('set'); },
     out: () => { store.set('seat', null); token = null; run++; close(); try { history.replaceState(null, '', location.pathname); } catch {} home(); },
     mode: b => send({ type: 'rules', rules: { mode: b.dataset.m } }), keep: b => send({ type: 'rules', rules: { keep: b.dataset.m } }), guard: b => send({ type: 'rules', rules: { guard: b.dataset.m } }), rule: b => { const k = b.dataset.k; send({ type: 'rules', rules: { [k]: !v.rules[k] } }); },
     size: b => send({ type: 'size', n: Math.max(5, v.n), i: +b.dataset.i, v: +b.dataset.v }), role: b => { if (!isHost()) return toast(ROLES[b.dataset.r].text); const r = b.dataset.r; toast(ROLES[r].text); send({ type: 'roles', n: Math.max(5, v.n), list: v.roles.includes(r) ? v.roles.filter(x => x !== r) : [...v.roles, r] }); }, roleReset: () => send({ type: 'roles', n: Math.max(5, v.n), reset: true }),
@@ -276,8 +300,8 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3>${api.solo ? '' : `<p class=
     pick: b => { const p = b.dataset.p, t = ui.team, i = t.indexOf(p); if (i >= 0) t.splice(i, 1); else { if (t.length >= v.size) return toast('車票發完了，先點一個人收回'); t.push(p); } if (!t.includes(ui.sub)) ui.sub = null; draw(); },
     sub: b => { ui.sub = b.dataset.p; draw(); }, team: () => send({ type: 'team', team: ui.team, sub: ui.sub }), vote: b => send({ type: 'vote', yes: b.dataset.y === '1' }),
     how: () => book(v && v.phase !== 'lobby' ? 'now' : 'how'),
-    ph: b => { const r = v.d.ghostRule, w = b.dataset.g === '1'; if (w && r === 'no') return toast('這張現在不能選，規則看你的身分牌'); if (!w && r === 'must') return toast('這張現在不能選，規則看你的身分牌'); ui.g[+b.dataset.i] = b.dataset.g === '1'; draw(); }, sp: () => { if (!v.d.special) return toast(v.self.card ? '停電了，這一場不能用' : '你沒有專屬卡可以放'); ui.sp = !ui.sp; draw(); }, shoot: () => send({ type: 'shoot', ghost: ui.g, special: !!ui.sp }), bl: b => { if (!lead()) return; ui.b = +b.dataset.i; draw(); }, block: () => send({ type: 'block', i: ui.b }),
-    cp: b => { ui.c = b.dataset.p; draw(); }, cu: b => { ui.cu = b.dataset.m; ui.c = null; draw(); }, charmCheck: () => send({ type: 'charm', use: 'check', p: ui.c }), charmSave: () => send({ type: 'charm', use: 'save' }), charmSkip: () => send({ type: 'charm', use: 'skip' }), push: b => { const y = b.dataset.y === '1'; if (!v.d.liar && y !== v.d.truth) return toast('這個不能選，規則看你的身分牌'); send({ type: 'charmPush', dead: y }); }, amulet: b => send({ type: 'amulet', use: b.dataset.y === '1' }), told: b => send({ type: 'charmSay', dead: b.dataset.y === '1' }),
+    ph: b => { ui.g[+b.dataset.i] = b.dataset.g === '1'; draw(); }, sp: () => { ui.sp = !ui.sp; draw(); }, shoot: async () => { if (!await send({ type: 'shoot', ghost: ui.g, special: !!ui.sp })) { ui.g = null; ui.sp = false; draw(); } }, bl: b => { if (!lead()) return; ui.b = +b.dataset.i; draw(); }, block: () => send({ type: 'block', i: ui.b }),
+    cp: b => { ui.c = b.dataset.p; draw(); }, cu: b => { ui.cu = b.dataset.m; ui.c = null; draw(); }, charmCheck: () => send({ type: 'charm', use: 'check', p: ui.c }), charmSave: () => send({ type: 'charm', use: 'save' }), charmSkip: () => send({ type: 'charm', use: 'skip' }), push: b => { const y = b.dataset.y === '1'; send({ type: 'charmPush', dead: y }); }, amulet: b => send({ type: 'amulet', use: b.dataset.y === '1' }), told: b => send({ type: 'charmSay', dead: b.dataset.y === '1' }),
     dk: b => { ui.k = b.dataset.p; draw(); }, dark: () => send({ type: 'dark', p: ui.k }), hk: b => { ui.h = b.dataset.p; draw(); }, hunt: () => send({ type: 'hunt', p: ui.h }),
     fb: b => { ui.f[b.dataset.k] = b.dataset.k === 'fun' ? +b.dataset.v : b.dataset.v; draw(); }, feedback: () => send({ type: 'feedback', ...ui.f }),
     export: async () => { const t = report(); try { await navigator.clipboard.writeText(t); toast('複製好了，貼到 LINE 或給 Claude'); } catch { sheet(`<h2>試玩紀錄</h2><textarea readonly style="min-height:60vh">${h(t)}</textarea>`); } },
@@ -289,7 +313,7 @@ ${P && isHost() ? `<div class="hist"><h3>房主</h3>${api.solo ? '' : `<p class=
   document.addEventListener('input', e => { if (e.target.id === 'ftext') (ui.f ??= {}).text = e.target.value; });
   document.addEventListener('submit', e => { e.preventDefault(); if (api.solo) A.solo(); else if ($('#code').value) A.join(); });
   document.addEventListener('toggle', e => { if (e.target.dataset?.k) ui[e.target.dataset.k] = e.target.open; }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (pad && !e.ctrlKey && !e.metaKey) { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('B'); } });
   // 重新整理或手機睡著後，回到原本的座位
   let saved = null; try { saved = JSON.parse(store.get('seat')); } catch {}
   const inv = (location.hash.match(/^#(\d{5})$/) || [])[1];

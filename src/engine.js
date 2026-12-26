@@ -201,8 +201,8 @@ const PLAY = {
     need(s.phase === 'shoot', '現在不能交照片'); need(s.d.slots.includes(me.id), '你這次沒有上車'); need(!s.d.done.includes(me.id), '你已經交了');
     const mine = s.d.slots.flatMap((id, i) => id === me.id ? [i] : []), g = ghostRule(s, me);
     need(Array.isArray(a.ghost) && a.ghost.length === mine.length && a.ghost.every(x => typeof x === 'boolean'), '請選好照片');
-    need(g !== 'no' || !a.ghost.some(Boolean), '你只能交正常照片'); need(g !== 'must' || a.ghost.every(Boolean), '你只能交靈異照片');
-    if (a.special) { const c = canSpecial(s, me); need(c, '現在不能用專屬卡'); s.d.special[me.id] = c; }
+    need(g !== 'no' || !a.ghost.some(Boolean), '這張現在不能選，規則看你的身分牌'); need(g !== 'must' || a.ghost.every(Boolean), '這張現在不能選，規則看你的身分牌');
+    if (a.special) { const c = canSpecial(s, me); need(c, '專屬卡現在不能放'); s.d.special[me.id] = c; }
     mine.forEach((i, k) => { s.d.photos[i] = a.ghost[k]; }); s.d.done.push(me.id);
     if (s.d.photos.every(x => x !== null)) { if (keepOn(s, s.sub)) go(s, 'block', s.d); else toDevelop(s, null); }
   },
@@ -241,7 +241,7 @@ const PLAY = {
   },
   charmPush(s, me, a) { // 被查的人暗中回答
     need(s.phase === 'charm' && s.d.step === 'push' && me.id === s.d.target, '現在不用回答');
-    const R = ROLES[me.role], truth = me.role === '05' ? true : isDead(me); need(typeof a.dead === 'boolean', '請選一個'); need(R.liar || a.dead === truth, '你不能說謊');
+    const R = ROLES[me.role], truth = me.role === '05' ? true : isDead(me); need(typeof a.dead === 'boolean', '請選一個'); need(R.liar || a.dead === truth, '這個不能選，規則看你的身分牌');
     s.d.answer = a.dead; s.d.step = 'say';
   },
   charmSay(s, me, a) { // 用符咒的人公開說結果，可以說謊
